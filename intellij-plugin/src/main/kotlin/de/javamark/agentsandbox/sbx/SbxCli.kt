@@ -42,12 +42,14 @@ object SbxCli {
         proc.outputStream.use { out -> if (stdin != null) out.write(stdin.toByteArray()) }
         var stderr = ""
         val errReader = Thread { stderr = proc.errorStream.bufferedReader().readText() }.apply { isDaemon = true; start() }
-        val stdout = proc.inputStream.bufferedReader().readText()
-        errReader.join(timeoutSec * 1000)
+        var stdout = ""
+        val outReader = Thread { stdout = proc.inputStream.bufferedReader().readText() }.apply { isDaemon = true; start() }
         if (!proc.waitFor(timeoutSec, TimeUnit.SECONDS)) {
             proc.destroyForcibly()
             throw SbxException("sbx ${args.firstOrNull()} hat nicht rechtzeitig geantwortet")
         }
+        outReader.join(2000)
+        errReader.join(2000)
         if (proc.exitValue() != 0) {
             throw SbxException("sbx ${args.take(2).joinToString(" ")}: ${stderr.ifBlank { stdout }.trim().take(500)}")
         }

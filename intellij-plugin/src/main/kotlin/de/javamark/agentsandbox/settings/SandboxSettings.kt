@@ -22,9 +22,6 @@ class SandboxSettings : PersistentStateComponent<SandboxSettings.State> {
         var mcpName: String = "idea-safe"
         var upstreamUrl: String = "http://127.0.0.1:64342/stream"
         var sbxPath: String = ""
-        var webUiPort: Int = 7420
-        var webUiDir: String = ""
-        var nodePath: String = ""
     }
 
     private var state = State()

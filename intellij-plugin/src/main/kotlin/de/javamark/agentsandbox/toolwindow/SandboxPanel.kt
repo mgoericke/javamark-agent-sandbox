@@ -30,7 +30,10 @@ import de.javamark.agentsandbox.mcp.AuditEntry
 import de.javamark.agentsandbox.mcp.SafeMcpServer
 import de.javamark.agentsandbox.sbx.SbxCli
 import de.javamark.agentsandbox.sbx.SbxSandbox
-import de.javamark.agentsandbox.sbx.WebUiLauncher
+import de.javamark.agentsandbox.sbx.Repos
+import com.intellij.ide.impl.ProjectUtil
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
 import de.javamark.agentsandbox.settings.SandboxConfigurable
 import de.javamark.agentsandbox.settings.SandboxSettings
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
@@ -54,7 +57,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     )
     private val table = JBTable(model).apply {
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
-        emptyText.text = "Keine Sandboxen. Lege eine in der Web-UI an."
+        emptyText.text = "Noch keine Sandbox. Mit + legst du eine für dieses Projekt an."
         setDefaultRenderer(Any::class.java, RowRenderer())
     }
     private val auditModel = ListTableModel<AuditEntry>(
@@ -72,6 +75,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     init {
         val actions = DefaultActionGroup().apply {
             add(simple("Neue Sandbox für dieses Projekt", AllIcons.General.Add) { newSandbox() })
+            add(simple("Repo klonen und als Projekt öffnen", AllIcons.Vcs.Clone) { cloneRepo() })
             add(simple("Aktualisieren", AllIcons.Actions.Refresh) { refresh() })
             addSeparator()
             add(action("Agent im Terminal starten", AllIcons.Actions.Execute, needsSelection = true) { openAgent(it) })
@@ -81,7 +85,6 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
             add(action("Sandbox löschen", AllIcons.General.Remove, needsSelection = true) { remove(it) })
             addSeparator()
             add(simple("IDE-Zugriff in sbx registrieren", AllIcons.Nodes.Plugin) { registerMcp() })
-            add(simple("Web-UI öffnen (Secrets, Domains, neue Sandbox)", AllIcons.General.Web) { openWebUi() })
             add(simple("Einstellungen", AllIcons.General.Settings) {
                 ShowSettingsUtil.getInstance().showSettingsDialog(project, SandboxConfigurable::class.java)
             })
@@ -175,7 +178,28 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         }
     }
 
-    private fun newSandbox() {
+    private fun cloneRepo() {
+        val dlg = CloneRepoDialog(project)
+        if (!dlg.showAndGet()) return
+        val url = dlg.repoUrl
+        val target = Repos.checkTarget(dlg.targetPath)
+        object : Task.Backgroundable(project, "Klone ${Repos.folderName(url)} nach ${Repos.display(target)}", true) {
+            override fun run(indicator: ProgressIndicator) {
+                indicator.isIndeterminate = true
+                Repos.clone(url, target)
+            }
+
+            override fun onSuccess() {
+                PendingSandbox.paths += target.toString()
+                ProjectUtil.openOrImport(target, null, true)
+            }
+
+            override fun onThrowable(error: Throwable) =
+                notify("Klonen fehlgeschlagen: ${error.message}", NotificationType.ERROR)
+        }.queue()
+    }
+
+    fun newSandbox() {
         val base = project.basePath ?: return notify("Dieses Projekt hat keinen Ordner.", NotificationType.ERROR)
         val workspace = runCatching { Path.of(base).toRealPath().toString() }.getOrDefault(base)
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -255,45 +279,6 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                         "Agent Sandbox", "Entfernen", "Behalten", Messages.getWarningIcon(),
                     )
                     if (answer == Messages.YES) background("Entferne 'idea' …") { SbxCli.removeMcp("idea") }
-                }
-            }
-        }
-    }
-
-    private fun openWebUi() {
-        val state = SandboxSettings.get().state
-        var dir = state.webUiDir
-        if (!WebUiLauncher.isWebUiDir(dir)) {
-            // The repo itself may be open: use its web-ui folder without asking.
-            dir = listOfNotNull(project.basePath?.let { "$it/web-ui" }, project.basePath).firstOrNull { WebUiLauncher.isWebUiDir(it) } ?: ""
-        }
-        status.text = "Öffne Web-UI …"
-        ApplicationManager.getApplication().executeOnPooledThread {
-            val running = WebUiLauncher.running()
-            ApplicationManager.getApplication().invokeLater {
-                if (running != null) {
-                    BrowserUtil.browse(running)
-                    refreshStatus()
-                    return@invokeLater
-                }
-                if (!WebUiLauncher.isWebUiDir(dir)) {
-                    val chosen = FileChooser.chooseFile(
-                        FileChooserDescriptorFactory.createSingleFolderDescriptor()
-                            .withTitle("Web-UI-Ordner wählen")
-                            .withDescription("Den Ordner web-ui im Repo javamark-agent-sandbox"),
-                        project, null,
-                    )?.path ?: run { refreshStatus(); return@invokeLater }
-                    if (!WebUiLauncher.isWebUiDir(chosen)) {
-                        notify("$chosen enthält keine Web-UI (package.json von agent-sandbox-ui fehlt).", NotificationType.ERROR)
-                        refreshStatus()
-                        return@invokeLater
-                    }
-                    dir = chosen
-                }
-                state.webUiDir = dir
-                background("Starte Web-UI …") {
-                    val url = WebUiLauncher.start(dir, state.webUiPort, state.nodePath)
-                    ApplicationManager.getApplication().invokeLater { BrowserUtil.browse(url) }
                 }
             }
         }

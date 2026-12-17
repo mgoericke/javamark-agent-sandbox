@@ -21,6 +21,7 @@
                                  displayName="Agent Sandbox"
                                  instance="de.javamark.agentsandbox.settings.SandboxConfigurable"/>
         <postStartupActivity implementation="de.javamark.agentsandbox.mcp.StartMcpActivity"/>
+        <postStartupActivity implementation="de.javamark.agentsandbox.toolwindow.OfferSandboxActivity"/>
         <notificationGroup id="Agent Sandbox" displayType="BALLOON"/>
     </extensions>
 </idea-plugin>
