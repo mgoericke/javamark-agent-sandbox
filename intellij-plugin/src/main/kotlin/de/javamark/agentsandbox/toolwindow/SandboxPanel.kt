@@ -10,6 +10,8 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.fileChooser.FileChooser
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
@@ -28,6 +30,7 @@ import de.javamark.agentsandbox.mcp.AuditEntry
 import de.javamark.agentsandbox.mcp.SafeMcpServer
 import de.javamark.agentsandbox.sbx.SbxCli
 import de.javamark.agentsandbox.sbx.SbxSandbox
+import de.javamark.agentsandbox.sbx.WebUiLauncher
 import de.javamark.agentsandbox.settings.SandboxConfigurable
 import de.javamark.agentsandbox.settings.SandboxSettings
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
@@ -76,7 +79,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
             add(action("Sandbox stoppen", AllIcons.Actions.Suspend, needsSelection = true) { stop(it) })
             addSeparator()
             add(simple("IDE-Zugriff in sbx registrieren", AllIcons.Nodes.Plugin) { registerMcp() })
-            add(simple("Web-UI öffnen", AllIcons.General.Web) { BrowserUtil.browse(SandboxSettings.get().webUiUrl) })
+            add(simple("Web-UI öffnen (Secrets, Domains, neue Sandbox)", AllIcons.General.Web) { openWebUi() })
             add(simple("Einstellungen", AllIcons.General.Settings) {
                 ShowSettingsUtil.getInstance().showSettingsDialog(project, SandboxConfigurable::class.java)
             })
@@ -199,6 +202,45 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                         "Agent Sandbox", "Entfernen", "Behalten", Messages.getWarningIcon(),
                     )
                     if (answer == Messages.YES) background("Entferne 'idea' …") { SbxCli.removeMcp("idea") }
+                }
+            }
+        }
+    }
+
+    private fun openWebUi() {
+        val state = SandboxSettings.get().state
+        var dir = state.webUiDir
+        if (!WebUiLauncher.isWebUiDir(dir)) {
+            // The repo itself may be open: use its web-ui folder without asking.
+            dir = listOfNotNull(project.basePath?.let { "$it/web-ui" }, project.basePath).firstOrNull { WebUiLauncher.isWebUiDir(it) } ?: ""
+        }
+        status.text = "Öffne Web-UI …"
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val running = WebUiLauncher.running()
+            ApplicationManager.getApplication().invokeLater {
+                if (running != null) {
+                    BrowserUtil.browse(running)
+                    refreshStatus()
+                    return@invokeLater
+                }
+                if (!WebUiLauncher.isWebUiDir(dir)) {
+                    val chosen = FileChooser.chooseFile(
+                        FileChooserDescriptorFactory.createSingleFolderDescriptor()
+                            .withTitle("Web-UI-Ordner wählen")
+                            .withDescription("Den Ordner web-ui im Repo javamark-agent-sandbox"),
+                        project, null,
+                    )?.path ?: run { refreshStatus(); return@invokeLater }
+                    if (!WebUiLauncher.isWebUiDir(chosen)) {
+                        notify("$chosen enthält keine Web-UI (package.json von agent-sandbox-ui fehlt).", NotificationType.ERROR)
+                        refreshStatus()
+                        return@invokeLater
+                    }
+                    dir = chosen
+                }
+                state.webUiDir = dir
+                background("Starte Web-UI …") {
+                    val url = WebUiLauncher.start(dir, state.webUiPort, state.nodePath)
+                    ApplicationManager.getApplication().invokeLater { BrowserUtil.browse(url) }
                 }
             }
         }

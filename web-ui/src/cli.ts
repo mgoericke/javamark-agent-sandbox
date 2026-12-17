@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { MockBackend } from "./backend/mock.ts";
 import { createAgentboxBackend, createSbxBackend } from "./backend/stub.ts";
@@ -50,6 +53,21 @@ try {
 }
 
 const url = `http://127.0.0.1:${port}/#token=${token}`;
+
+// Tell local tools (the IntelliJ plugin) where the running UI is. The file is
+// readable only by this user, like the token shown in this terminal.
+const stateDir = join(homedir(), ".config", "agent-sandbox");
+const stateFile = join(stateDir, "ui.json");
+try {
+  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  writeFileSync(stateFile, JSON.stringify({ port, token, pid: process.pid, backend: values.backend }), { mode: 0o600 });
+  const cleanup = () => { try { rmSync(stateFile, { force: true }); } catch {} };
+  process.on("exit", cleanup);
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => process.exit(0));
+} catch (err) {
+  console.error(`Hinweis: ${stateFile} konnte nicht geschrieben werden`, err);
+}
+
 const info = await backend.info();
 console.log(`\n  Agent Sandbox UI läuft (Backend: ${info.label})\n\n  ${url}\n\n  Nur auf diesem Rechner erreichbar. Beenden mit Strg+C.\n`);
 

@@ -22,7 +22,9 @@ class SandboxSettings : PersistentStateComponent<SandboxSettings.State> {
         var mcpName: String = "idea-safe"
         var upstreamUrl: String = "http://127.0.0.1:64342/stream"
         var sbxPath: String = ""
-        var webUiUrl: String = "http://127.0.0.1:7420"
+        var webUiPort: Int = 7420
+        var webUiDir: String = ""
+        var nodePath: String = ""
     }
 
     private var state = State()
@@ -35,7 +37,6 @@ class SandboxSettings : PersistentStateComponent<SandboxSettings.State> {
     val mcpName get() = state.mcpName
     val upstreamUrl get() = state.upstreamUrl
     val sbxPath get() = state.sbxPath
-    val webUiUrl get() = state.webUiUrl
 
     fun mcpUrl() = "http://127.0.0.1:${state.mcpPort}/mcp"
 

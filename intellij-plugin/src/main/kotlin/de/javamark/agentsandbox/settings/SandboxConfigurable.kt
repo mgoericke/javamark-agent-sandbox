@@ -28,7 +28,14 @@ class SandboxConfigurable : BoundConfigurable("Agent Sandbox") {
                 row("sbx-Programm:") {
                     textField().bindText(s::sbxPath).columns(COLUMNS_LARGE).comment("Leer lassen für automatische Suche")
                 }
-                row("Web-UI:") { textField().bindText(s::webUiUrl).columns(COLUMNS_LARGE) }
+                row("Web-UI-Ordner:") {
+                    textField().bindText(s::webUiDir).columns(COLUMNS_LARGE)
+                        .comment("Ordner web-ui im Repo. Wird beim ersten Öffnen abgefragt, falls leer.")
+                }
+                row("Web-UI-Port:") { intTextField(1024..65535).bindIntText(s::webUiPort) }
+                row("Node.js:") {
+                    textField().bindText(s::nodePath).columns(COLUMNS_LARGE).comment("Leer lassen für automatische Suche (mise, Homebrew)")
+                }
             }
         }
     }
