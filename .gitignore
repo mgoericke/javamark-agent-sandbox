@@ -21,3 +21,6 @@ out/
 *.key
 *.p12
 secrets/
+
+# Logs
+*.log

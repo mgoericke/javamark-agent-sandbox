@@ -2,6 +2,10 @@
 
 Stand: 17.12.2026, geprüft auf Marks Mac mit sbx v0.57.0.
 
+> **Hinweis:** Das ist das Recherche-Protokoll. Abschnitt 6 (Filter-Proxy in der Web-UI) ist überholt: Den
+> MCP-Filter stellt jetzt das IntelliJ-Plugin als `idea-safe` bereit, die Web-UI ist eingefroren.
+> Die aktuelle Architektur steht in der [Haupt-README](../README.md).
+
 ## 1. Installation und Betrieb ohne Admin-Rechte
 
 - Installation: `brew trust docker/tap && brew install --cask docker/tap/sbx`.
