@@ -1,0 +1,64 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+
+plugins {
+    id("org.jetbrains.kotlin.jvm") version "2.4.21"
+    id("org.jetbrains.intellij.platform") version "2.20.1"
+}
+
+group = "de.javamark"
+version = "0.1.0"
+
+repositories {
+    mavenCentral()
+    intellijPlatform { defaultRepositories() }
+}
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+        // 2025.3 ships an older Kotlin stdlib than 2026.3: stay on its API.
+        apiVersion.set(KotlinVersion.KOTLIN_2_2)
+    }
+}
+
+dependencies {
+    intellijPlatform {
+        val localIde = providers.gradleProperty("localIdePath").orNull
+        if (localIde != null && file(localIde).exists()) local(localIde) else intellijIdea("2025.3")
+        bundledPlugin("org.jetbrains.plugins.terminal")
+    }
+    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+intellijPlatform {
+    pluginConfiguration {
+        ideaVersion {
+            sinceBuild = "253"
+            untilBuild = "263.*"
+        }
+    }
+    buildSearchableOptions = false
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+// End-to-end helper: the filtered endpoint without an IDE around it.
+val devRuntime: Configuration by configurations.creating
+dependencies {
+    devRuntime("org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
+    devRuntime("com.google.code.gson:gson:2.13.2")
+}
+tasks.register<JavaExec>("devMcpServer") {
+    group = "verification"
+    classpath = sourceSets["main"].output + sourceSets["test"].output + devRuntime
+    mainClass.set("de.javamark.agentsandbox.mcp.DevMcpServerKt")
+    args(
+        providers.gradleProperty("port").getOrElse("64481"),
+        providers.gradleProperty("token").getOrElse(""),
+    )
+}

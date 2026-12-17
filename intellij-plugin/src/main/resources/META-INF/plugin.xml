@@ -1,0 +1,26 @@
+<idea-plugin>
+    <id>de.javamark.agent-sandbox</id>
+    <name>Agent Sandbox</name>
+    <vendor>javamark</vendor>
+    <description><![CDATA[
+    Works with sbx sandboxes for coding agents (Claude Code, Codex, OpenCode).
+    <ul>
+      <li>Tool window: list, start and stop sandboxes and open the agent of the current project in the terminal.</li>
+      <li>Filtered, token-protected MCP endpoint: sandboxes get safe IDE features (search, problems, refactorings)
+          confined to their own project. Terminal, run configurations, debugger, build and database stay blocked.</li>
+    </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>org.jetbrains.plugins.terminal</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Agent Sandbox" anchor="right" icon="AllIcons.Nodes.Plugin"
+                    factoryClass="de.javamark.agentsandbox.toolwindow.SandboxToolWindowFactory"/>
+        <applicationConfigurable parentId="tools" id="de.javamark.agentsandbox"
+                                 displayName="Agent Sandbox"
+                                 instance="de.javamark.agentsandbox.settings.SandboxConfigurable"/>
+        <postStartupActivity implementation="de.javamark.agentsandbox.mcp.StartMcpActivity"/>
+        <notificationGroup id="Agent Sandbox" displayType="BALLOON"/>
+    </extensions>
+</idea-plugin>
