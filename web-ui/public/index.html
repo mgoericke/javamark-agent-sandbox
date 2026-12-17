@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Sandbox</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/favicon.svg" alt="" width="22" height="22">
+        <span>Agent Sandbox</span>
+      </div>
+      <nav>
+        <a href="#/sandboxes" data-route="sandboxes">Sandboxen</a>
+        <a href="#/new" data-route="new">Neue Sandbox</a>
+        <div class="nav-label">Richtlinien</div>
+        <a href="#/secrets" data-route="secrets">Secrets</a>
+        <a href="#/domains" data-route="domains">Erlaubte Domains</a>
+        <a href="#/mcp" data-route="mcp">IntelliJ-MCP</a>
+        <div class="nav-label">Beobachten</div>
+        <a href="#/network" data-route="network">Netzwerk-Log</a>
+      </nav>
+      <div class="backend" id="backend-info"></div>
+    </aside>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

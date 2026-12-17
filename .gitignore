@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+out/
+.gradle/
+*.class
+
+# IDE and tool caches
+.idea/
+*.iml
+.vscode/
+.impeccable/
+.DS_Store
+
+# Secrets and local config – never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
