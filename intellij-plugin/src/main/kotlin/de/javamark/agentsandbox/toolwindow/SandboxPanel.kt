@@ -32,6 +32,7 @@ import de.javamark.agentsandbox.mcp.SafeMcpServer
 import de.javamark.agentsandbox.sbx.SbxCli
 import de.javamark.agentsandbox.sbx.SbxSandbox
 import de.javamark.agentsandbox.sbx.Repos
+import de.javamark.agentsandbox.sbx.SbxPolicy
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
@@ -233,6 +234,40 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                 }
                 val spec = NewSandboxSpec(NewSandboxDialog.suggestName(Path.of(workspace).fileName.toString(), taken), Agent.CLAUDE, workspace, true)
                 if (!NewSandboxDialog(project, spec, taken).showAndGet()) return@invokeLater
+                Ui.background(project, { AgentAccess.warning(spec.agent, SbxPolicy.listSecrets()) }) { warning ->
+                    if (warning == null || confirmWithoutSecret(spec.agent, warning)) create(spec, workspace)
+                }
+            }
+        }
+    }
+
+    /** Returns true to create anyway; otherwise offers a login or the secrets tab. */
+    private fun confirmWithoutSecret(agent: Agent, warning: String): Boolean {
+        val buttons = buildList {
+            if (agent != Agent.CLAUDE) add("ChatGPT-Login")
+            add("Secret anlegen")
+            add("Trotzdem anlegen")
+            add("Abbrechen")
+        }
+        val choice = Messages.showDialog(project, warning, "Zugang für ${agent.label} fehlt", buttons.toTypedArray(), buttons.size - 1, Messages.getWarningIcon())
+        when (buttons.getOrNull(choice)) {
+            "ChatGPT-Login" -> terminal("Login: OpenAI", "${shellQuote(SbxCli.executable())} secret set openai --oauth")
+            "Secret anlegen" -> openSecrets(if (agent == Agent.CODEX) "openai" else "")
+            "Trotzdem anlegen" -> return true
+        }
+        return false
+    }
+
+    private fun openSecrets(preset: String) {
+        val tw = com.intellij.openapi.wm.ToolWindowManager.getInstance(project).getToolWindow("Agent Sandbox") ?: return
+        val content = tw.contentManager.contents.firstOrNull { it.component is SecretsPanel } ?: return
+        tw.contentManager.setSelectedContent(content)
+        (content.component as SecretsPanel).edit(preset)
+    }
+
+    private fun create(spec: NewSandboxSpec, workspace: String) {
+        run {
+            run {
                 background("Bereite ${spec.name} vor …") {
                     val mcp = if (spec.ideAccess) ensureIdeAccessRegistered() else "none"
                     val sbx = SbxCli.executable()

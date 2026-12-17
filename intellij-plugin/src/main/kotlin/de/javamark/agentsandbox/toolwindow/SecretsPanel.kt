@@ -71,9 +71,9 @@ class SecretsPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         Ui.background(project, { SbxPolicy.removeSecret(s) }) { refresh() }
     }
 
-    private fun edit() {
+    fun edit(presetName: String = "") {
         Ui.background(project, { SbxCli.list().map { it.name } }) { sandboxes ->
-            val dlg = SecretDialog(project, listOf(GLOBAL) + sandboxes)
+            val dlg = SecretDialog(project, listOf(GLOBAL) + sandboxes).apply { name = presetName }
             if (!dlg.showAndGet()) return@background
             val scope = dlg.scope.takeUnless { it == GLOBAL } ?: "global"
             val hosts = dlg.hosts.split(',', ' ', '\n').filter { it.isNotBlank() }

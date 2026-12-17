@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "de.javamark"
-version = "0.5.0"
+version = "0.6.0"
 
 repositories {
     mavenCentral()
@@ -61,4 +61,9 @@ tasks.register<JavaExec>("devMcpServer") {
         providers.gradleProperty("port").getOrElse("64481"),
         providers.gradleProperty("token").getOrElse(""),
     )
+}
+
+// ./gradlew runIde -PopenProject=/path opens that project in the sandbox IDE (screenshots, manual tests).
+tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
+    providers.gradleProperty("openProject").orNull?.let { args(it) }
 }

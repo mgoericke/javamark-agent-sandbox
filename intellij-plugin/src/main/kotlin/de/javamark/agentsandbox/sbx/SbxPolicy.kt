@@ -11,7 +11,10 @@ data class SecretInfo(
     val hosts: List<String>,
     val builtinService: Boolean,
     internal val placeholder: String? = null,
-)
+) {
+    /** A login (e.g. the Claude subscription), not an API key: sbx passes it only to its own agent. */
+    val isOAuth get() = hint.contains("oauth", ignoreCase = true)
+}
 
 data class AllowedDomain(val domain: String, val note: String?, val builtin: Boolean)
 
