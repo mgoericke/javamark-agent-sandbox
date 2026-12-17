@@ -21,7 +21,8 @@ Also:
   the target folder (default `~/agent-sandbox/workspaces/<repo>`). Cloning runs on your Mac with your Git credentials; then
   the project opens and the plugin offers to create a sandbox.
 - A **warning when creating a sandbox** if Codex or OpenCode lacks access (OpenAI key, ChatGPT login or Anthropic API key;
-  in sbx, the Claude subscription only works for Claude Code).
+  in sbx, the Claude subscription reaches only the Claude Code agent; OpenCode's own Claude Agent provider would need
+  Claude Code logged in inside the sandbox, see [docs/codex-opencode-in-sbx.md](../docs/codex-opencode-in-sbx.md)).
 
 ### Filtered IDE access for agents (MCP)
 
