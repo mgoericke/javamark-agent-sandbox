@@ -20,6 +20,7 @@ import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.ColoredTableCellRenderer
 import com.intellij.ui.JBSplitter
+import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.table.JBTable
@@ -57,7 +58,9 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     )
     private val table = JBTable(model).apply {
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
-        emptyText.text = "Noch keine Sandbox. Mit + legst du eine für dieses Projekt an."
+        emptyText.clear()
+        emptyText.appendLine("Noch keine Sandbox")
+        emptyText.appendLine("Für dieses Projekt anlegen", SimpleTextAttributes.LINK_PLAIN_ATTRIBUTES) { newSandbox() }
         setDefaultRenderer(Any::class.java, RowRenderer())
     }
     private val auditModel = ListTableModel<AuditEntry>(
@@ -68,6 +71,12 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         col<AuditEntry>("Details") { it.detail },
     )
     private val auditTable = JBTable(auditModel).apply { emptyText.text = "Noch keine MCP-Aufrufe aus Sandboxen" }
+    private val banner = EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
+        text = "Für dieses Projekt gibt es noch keine Sandbox."
+        createActionLabel("Sandbox anlegen") { newSandbox() }
+        createActionLabel("Repo klonen …") { cloneRepo() }
+        isVisible = false
+    }
     private val status = JLabel().apply { border = JBUI.Borders.empty(4, 8) }
     private val serverListener: () -> Unit = { ApplicationManager.getApplication().invokeLater { refreshAudit(); refreshStatus() } }
     private val timer = Timer(10_000) { refresh() }
@@ -102,6 +111,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
             secondComponent = auditPanel
         }
         setContent(JPanel(BorderLayout()).apply {
+            add(banner, BorderLayout.NORTH)
             add(splitter, BorderLayout.CENTER)
             add(status, BorderLayout.SOUTH)
         })
@@ -127,6 +137,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                     val idx = model.items.indexOfFirst { it.name == keep }.takeIf { it >= 0 }
                         ?: model.items.indexOfFirst { isThisProject(it) }.takeIf { it >= 0 }
                     idx?.let { table.selectionModel.setSelectionInterval(it, it) }
+                    banner.isVisible = rows.none { isThisProject(it) }
                 }
                 result.onFailure { table.emptyText.text = it.message ?: "sbx nicht erreichbar" }
                 refreshStatus()
@@ -146,10 +157,14 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         }
     }
 
+    private val projectRoot: Path? by lazy { project.basePath?.let { runCatching { Path.of(it).toRealPath() }.getOrNull() } }
+    private val realPaths = java.util.concurrent.ConcurrentHashMap<String, Path>()
+
     private fun isThisProject(sb: SbxSandbox): Boolean {
-        val base = project.basePath ?: return false
+        val root = projectRoot ?: return false
         val ws = sb.workspace ?: return false
-        return runCatching { Path.of(ws).toRealPath() == Path.of(base).toRealPath() }.getOrDefault(false)
+        val real = realPaths.getOrPut(ws) { runCatching { Path.of(ws).toRealPath() }.getOrDefault(Path.of(ws)) }
+        return real == root
     }
 
     private fun openAgent(sb: SbxSandbox) {
@@ -317,12 +332,23 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     private inner class RowRenderer : ColoredTableCellRenderer() {
         override fun customizeCellRenderer(table: JTable, value: Any?, selected: Boolean, hasFocus: Boolean, row: Int, column: Int) {
             val sb = model.getRowValue(table.convertRowIndexToModel(row))
-            val attrs = when {
-                column == 2 && sb.status == "running" -> SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES
-                isThisProject(sb) -> SimpleTextAttributes.REGULAR_ATTRIBUTES
-                else -> SimpleTextAttributes.GRAYED_ATTRIBUTES
+            val mine = isThisProject(sb)
+            val plain = if (mine) SimpleTextAttributes.REGULAR_ATTRIBUTES else SimpleTextAttributes.GRAYED_ATTRIBUTES
+            when (column) {
+                0 -> {
+                    append(sb.name, if (mine) SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES else plain)
+                    if (mine) append("  dieses Projekt", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
+                }
+                1 -> {
+                    icon = SandboxIcons.agent(sb.agent)
+                    append(SandboxIcons.agentLabel(sb.agent), plain)
+                }
+                2 -> {
+                    icon = SandboxIcons.statusDot(sb.status)
+                    append(SandboxIcons.statusLabel(sb.status), SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, SandboxIcons.statusColor(sb.status)))
+                }
+                else -> append(sb.workspace?.let { Repos.display(Path.of(it)) } ?: "", SimpleTextAttributes.GRAYED_ATTRIBUTES)
             }
-            append(value?.toString() ?: "", attrs)
         }
     }
 

@@ -15,7 +15,7 @@
     <depends>org.jetbrains.plugins.terminal</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="Agent Sandbox" anchor="right" icon="AllIcons.Nodes.Plugin"
+        <toolWindow id="Agent Sandbox" anchor="right" icon="/icons/sandbox.svg"
                     factoryClass="de.javamark.agentsandbox.toolwindow.SandboxToolWindowFactory"/>
         <applicationConfigurable parentId="tools" id="de.javamark.agentsandbox"
                                  displayName="Agent Sandbox"
@@ -23,5 +23,6 @@
         <postStartupActivity implementation="de.javamark.agentsandbox.mcp.StartMcpActivity"/>
         <postStartupActivity implementation="de.javamark.agentsandbox.toolwindow.OfferSandboxActivity"/>
         <notificationGroup id="Agent Sandbox" displayType="BALLOON"/>
+        <statusBarWidgetFactory id="AgentSandboxStatus" implementation="de.javamark.agentsandbox.SandboxStatusWidgetFactory"/>
     </extensions>
 </idea-plugin>
