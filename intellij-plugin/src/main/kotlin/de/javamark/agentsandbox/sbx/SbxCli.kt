@@ -84,6 +84,7 @@ object SbxCli {
     fun workspaceOf(name: String): String? = list(maxAgeMs = 10_000).firstOrNull { it.name == name }?.workspace
 
     fun start(name: String) { run(listOf("run", "--detach", "--name", name), timeoutSec = 300); cache = null }
+    fun remove(name: String) { run(listOf("rm", "--force", name), timeoutSec = 120); cache = null }
     fun stop(name: String) { run(listOf("stop", name), timeoutSec = 120); cache = null }
 
     fun mcpNames(): List<String> {

@@ -71,12 +71,14 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
 
     init {
         val actions = DefaultActionGroup().apply {
+            add(simple("Neue Sandbox für dieses Projekt", AllIcons.General.Add) { newSandbox() })
             add(simple("Aktualisieren", AllIcons.Actions.Refresh) { refresh() })
             addSeparator()
             add(action("Agent im Terminal starten", AllIcons.Actions.Execute, needsSelection = true) { openAgent(it) })
             add(action("Shell in der Sandbox", AllIcons.Nodes.Console, needsSelection = true) { openShell(it) })
             add(action("Sandbox starten", AllIcons.Actions.Resume, needsSelection = true) { start(it) })
             add(action("Sandbox stoppen", AllIcons.Actions.Suspend, needsSelection = true) { stop(it) })
+            add(action("Sandbox löschen", AllIcons.General.Remove, needsSelection = true) { remove(it) })
             addSeparator()
             add(simple("IDE-Zugriff in sbx registrieren", AllIcons.Nodes.Plugin) { registerMcp() })
             add(simple("Web-UI öffnen (Secrets, Domains, neue Sandbox)", AllIcons.General.Web) { openWebUi() })
@@ -171,6 +173,57 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         } catch (e: Exception) {
             notify("Terminal konnte nicht geöffnet werden: ${e.message}", NotificationType.ERROR)
         }
+    }
+
+    private fun newSandbox() {
+        val base = project.basePath ?: return notify("Dieses Projekt hat keinen Ordner.", NotificationType.ERROR)
+        val workspace = runCatching { Path.of(base).toRealPath().toString() }.getOrDefault(base)
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val existing = runCatching { SbxCli.list() }
+            ApplicationManager.getApplication().invokeLater {
+                val rows = existing.getOrElse { return@invokeLater notify(it.message ?: "sbx nicht erreichbar", NotificationType.ERROR) }
+                val taken = rows.map { it.name }.toSet()
+                val mine = rows.filter { isThisProject(it) }
+                if (mine.isNotEmpty()) {
+                    val answer = Messages.showYesNoDialog(
+                        project,
+                        "Für dieses Projekt gibt es schon: ${mine.joinToString { it.name }}. Trotzdem eine weitere anlegen?",
+                        "Agent Sandbox", "Weitere anlegen", "Abbrechen", null,
+                    )
+                    if (answer != Messages.YES) return@invokeLater
+                }
+                val spec = NewSandboxSpec(NewSandboxDialog.suggestName(Path.of(workspace).fileName.toString(), taken), Agent.CLAUDE, workspace, true)
+                if (!NewSandboxDialog(project, spec, taken).showAndGet()) return@invokeLater
+                background("Bereite ${spec.name} vor …") {
+                    val mcp = if (spec.ideAccess) ensureIdeAccessRegistered() else "none"
+                    val sbx = SbxCli.executable()
+                    // sbx run creates the sandbox and attaches to the agent, with visible progress.
+                    val cmd = listOf(sbx, "run", "--name", spec.name, "--static-mcp", mcp, spec.agent.sbxName, workspace)
+                        .joinToString(" ") { shellQuote(it) }
+                    ApplicationManager.getApplication().invokeLater { terminal("Agent: ${spec.name}", cmd) }
+                }
+            }
+        }
+    }
+
+    /** Registers idea-safe in sbx if needed; returns the MCP name to attach. */
+    private fun ensureIdeAccessRegistered(): String {
+        val s = SandboxSettings.get()
+        val srv = SafeMcpServer.get()
+        if (!srv.isRunning) srv.start()
+        if (!srv.isRunning) throw IllegalStateException("IDE-Zugriff läuft nicht: ${srv.lastError ?: "in den Einstellungen ausgeschaltet"}")
+        if (s.mcpName !in SbxCli.mcpNames()) SbxCli.registerMcp(s.mcpName, s.mcpUrl(), s.token())
+        return s.mcpName
+    }
+
+    private fun remove(sb: SbxSandbox) {
+        val answer = Messages.showYesNoDialog(
+            project,
+            "Sandbox '${sb.name}' löschen? Der Projektordner ${sb.workspace ?: ""} bleibt erhalten, " +
+                "aber alles, was nur in der Sandbox liegt (installierte Pakete, Agent-Verlauf), ist weg.",
+            "Agent Sandbox", "Löschen", "Abbrechen", Messages.getWarningIcon(),
+        )
+        if (answer == Messages.YES) background("Lösche ${sb.name} …") { SbxCli.remove(sb.name) }
     }
 
     private fun start(sb: SbxSandbox) = background("Starte ${sb.name} …") { SbxCli.start(sb.name) }
