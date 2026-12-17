@@ -1,5 +1,7 @@
 # javamark-agent-sandbox
 
+### IntelliJ plugin & web UI for [Docker Sandboxes (`sbx`)](https://docs.docker.com/ai/sandboxes/)
+
 [![CI](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/mgoericke/javamark-agent-sandbox?label=Plugin)](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
 ![IntelliJ](https://img.shields.io/badge/IntelliJ-2025.3%E2%80%932026.3-000?logo=intellijidea)
@@ -9,13 +11,19 @@
 
 **Isolated, yet connected to your IDE: run AI coding agents in their own microVM, with safe, filtered access to IntelliJ.**
 
+> **What this is:** a UI for Docker's `sbx`. An IntelliJ plugin and a local web UI that create, configure and start
+> sbx sandboxes for you, plus a filter that gives agents safe access to your IDE.
+>
+> **What this isn't:** a new sandbox. The isolation (microVMs, network proxy, secret injection) comes entirely from
+> sbx. Without sbx installed, this project does nothing. It is an independent project, not affiliated with Docker.
+
 Claude Code, Codex and OpenCode each run in their own microVM. They see only the project folder you share,
 reach only the domains you allow, and never get to see your API keys. They still stay connected to your IDE:
 through a filtered MCP endpoint they can search, read inspections and refactor in IntelliJ, but they cannot
 open a terminal or start a run configuration on your host.
 
-[Docker Sandboxes (`sbx`)](https://docs.docker.com/ai/sandboxes/) does the isolation. This project makes it
-comfortable: instead of a dozen CLI commands for sandboxes, secrets, domains and MCP, you get an **IntelliJ plugin**
+sbx does the isolation. This project makes it comfortable: instead of a dozen CLI commands for sandboxes,
+secrets, domains and MCP, you get an **IntelliJ plugin**
 that sets everything up with a few clicks. Not using IntelliJ? The **web UI** does the same job from your browser.
 
 <p align="center">
