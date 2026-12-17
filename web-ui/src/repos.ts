@@ -58,19 +58,19 @@ export function resolveParentDir(dir?: string): string {
   const home = homedir();
   const raw = dir.trim();
   const p = resolve(raw === "~" ? home : raw.startsWith("~/") ? join(home, raw.slice(2)) : raw);
-  if (p !== WORKSPACE_DIR && !p.startsWith(home + sep)) throw new UserError("Zielordner muss in deinem Home-Verzeichnis liegen", 400);
-  if (/(^|\/)\.[^/]/.test(p.slice(home.length))) throw new UserError("Versteckte Ordner sind als Ziel nicht erlaubt", 400);
+  if (p !== WORKSPACE_DIR && !p.startsWith(home + sep)) throw new UserError("The target folder must be inside your home directory", 400);
+  if (/(^|\/)\.[^/]/.test(p.slice(home.length))) throw new UserError("Hidden folders are not allowed as a target", 400);
   return p;
 }
 
 export function checkRepoUrl(url: string): string {
   const u = url.trim();
-  if (!REPO_URL.test(u) || u.includes("..")) throw new UserError("Bitte eine https- oder SSH-Adresse eines Repos angeben (z. B. https://github.com/org/repo)");
+  if (!REPO_URL.test(u) || u.includes("..")) throw new UserError("Please enter an https or SSH URL of a repository (e.g. https://github.com/org/repo)");
   return u;
 }
 
 export function checkCloneName(name: string): string {
-  if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(name)) throw new UserError("Name: nur Kleinbuchstaben, Ziffern und Bindestriche (2 bis 41 Zeichen)");
+  if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(name)) throw new UserError("Name: lowercase letters, digits and hyphens only (2 to 41 characters)");
   return name;
 }
 
@@ -89,10 +89,10 @@ async function status(host: RepoHost): Promise<RepoProviderStatus> {
   const [cmd, label] = host === "github" ? ["gh", "GitHub"] : ["glab", "GitLab"];
   try {
     await cli(cmd, ["auth", "status"]);
-    return { host, label, connected: true, note: `Angemeldet über die ${cmd}-CLI` };
+    return { host, label, connected: true, note: `Signed in via the ${cmd} CLI` };
   } catch (e: any) {
     const missing = e?.code === "ENOENT";
-    return { host, label, connected: false, note: missing ? `${cmd}-CLI nicht installiert. Adresse manuell eingeben geht trotzdem.` : `Nicht angemeldet. Im Terminal: ${cmd} auth login` };
+    return { host, label, connected: false, note: missing ? `${cmd} CLI is not installed. You can still enter a URL by hand.` : `Not signed in. In a terminal: ${cmd} auth login` };
   }
 }
 
@@ -123,7 +123,7 @@ export function createGitRepoService(): RepoService {
         await run("git", ["clone", "--", src, dest], { timeout: 10 * 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
       } catch (e: any) {
         const msg = String(e?.stderr ?? e?.message ?? "").trim().split("\n").pop();
-        throw new UserError(`Klonen fehlgeschlagen: ${msg || "unbekannter Fehler"}`, 502);
+        throw new UserError(`Clone failed: ${msg || "unknown error"}`, 502);
       }
       return { path: displayPath(dest), reused: false };
     },
@@ -137,17 +137,17 @@ export function createGitRepoService(): RepoService {
 export function createMockRepoService(): RepoService {
   const days = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
   const repos: Repo[] = [
-    { host: "github", fullName: "acme/order-service", cloneUrl: "https://github.com/acme/order-service.git", description: "Bestellabwicklung, Spring Boot", private: true, updatedAt: days(1) },
+    { host: "github", fullName: "acme/order-service", cloneUrl: "https://github.com/acme/order-service.git", description: "Order processing, Spring Boot", private: true, updatedAt: days(1) },
     { host: "github", fullName: "acme/billing-frontend", cloneUrl: "https://github.com/acme/billing-frontend.git", description: "Rechnungs-UI, Angular", private: true, updatedAt: days(3) },
     { host: "github", fullName: "mgoericke/dotfiles", cloneUrl: "https://github.com/mgoericke/dotfiles.git", private: false, updatedAt: days(20) },
     { host: "gitlab", fullName: "plattform/gateway", cloneUrl: "https://gitlab.example.com/plattform/gateway.git", description: "API-Gateway", private: true, updatedAt: days(2) },
-    { host: "gitlab", fullName: "plattform/shared-libs", cloneUrl: "https://gitlab.example.com/plattform/shared-libs.git", description: "Gemeinsame Java-Bibliotheken", private: true, updatedAt: days(9) },
+    { host: "gitlab", fullName: "plattform/shared-libs", cloneUrl: "https://gitlab.example.com/plattform/shared-libs.git", description: "Shared Java libraries", private: true, updatedAt: days(9) },
   ];
   return {
     async providers() {
       return [
-        { host: "github", label: "GitHub", connected: true, note: "Demo-Daten" },
-        { host: "gitlab", label: "GitLab", connected: true, note: "Demo-Daten" },
+        { host: "github", label: "GitHub", connected: true, note: "Demo data" },
+        { host: "gitlab", label: "GitLab", connected: true, note: "Demo data" },
       ];
     },
     async list(host, query) {

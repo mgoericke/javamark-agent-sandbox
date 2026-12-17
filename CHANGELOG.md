@@ -1,38 +1,42 @@
 # Changelog
 
-Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
-Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Versionsnummer ist die des IntelliJ-Plugins.
+All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+versions follow [Semantic Versioning](https://semver.org/). The version number is the IntelliJ plugin's.
 
-## [Unveröffentlicht]
+## [Unreleased]
+
+### Changed
+
+- Docs, issue and PR templates and the web UI are now in English.
 
 ## [0.6.0] – 2026-12-17
 
-Erste veröffentlichte Version.
+First public version.
 
-### IntelliJ-Plugin
+### IntelliJ plugin
 
-- Tool-Fenster „Agent Sandbox“ mit allen sbx-Sandboxen, die des offenen Projekts zuoberst. Mit Starten,
-  Stoppen und Löschen, wobei der Projektordner erhalten bleibt.
-- Neue Sandbox für das offene Projekt per Dialog (Name, Agent, gefilterter IDE-Zugriff), gestartet im IntelliJ-Terminal.
-- Agent-Sitzung (`sbx run`) und Shell (`sbx exec`) im IntelliJ-Terminal.
-- Gefilterter IDE-Zugriff `idea-safe`: token-geschützter MCP-Endpunkt auf `127.0.0.1:64480` mit Allowlist.
-  Jeder Aufruf ist auf den Projektordner der aufrufenden Sandbox beschränkt. Registrierung in sbx per Klick.
-- Secrets global oder pro Sandbox, freigegebene Domains und Blockier-Log mit Freigabe per Klick.
-- Repo klonen (GitHub über `gh`, GitLab über `glab`) mit sichtbarem Zielordner.
-- Eigene Icons, Status-Farben, Agent-Icons, Hinweisleiste und Statusleisten-Widget.
-- Warnung, wenn für Codex oder OpenCode noch kein Zugang hinterlegt ist.
+- "Agent Sandbox" tool window listing all sbx sandboxes, with the open project's sandboxes on top. Start, stop
+  and delete; deleting keeps the project folder.
+- Create a sandbox for the open project from a dialog (name, agent, filtered IDE access), started in the IntelliJ terminal.
+- Agent session (`sbx run`) and shell (`sbx exec`) in the IntelliJ terminal.
+- Filtered IDE access `idea-safe`: a token-protected MCP endpoint on `127.0.0.1:64480` with an allowlist.
+  Every call is limited to the calling sandbox's project folder. One-click registration with sbx.
+- Secrets global or per sandbox, allowed domains, and a block log with one-click allow.
+- Clone a repository (GitHub via `gh`, GitLab via `glab`) with a visible target folder.
+- Custom icons, status colors, agent icons, a notification banner and a status bar widget.
+- Warning when no credentials are stored yet for Codex or OpenCode.
 
-### Web-UI (eingefroren)
+### Web UI (frozen)
 
-- Lokale Oberfläche auf `127.0.0.1` mit Token, Backend sbx oder Demo-Modus.
-- Sandboxen aus Ordner oder Repo, Secrets global oder pro Sandbox, Domains, Netzwerk-Log,
-  „So arbeitest du damit“ pro Sandbox.
-- IntelliJ-MCP nur noch über `idea-safe`, Warnung vor dem ungefilterten Eintrag `idea`.
+- Local UI on `127.0.0.1` with a token, backed by sbx or running in demo mode.
+- Sandboxes from a folder or a repository, secrets global or per sandbox, domains, network log,
+  and a "how to work with it" panel per sandbox.
+- IntelliJ MCP only through `idea-safe`, with a warning about the unfiltered `idea` entry.
 
-### Doku
+### Docs
 
-- Recherche zu sbx: Installation ohne Admin-Rechte, Secrets, Netzwerk-Policy, IntelliJ-MCP.
-- Codex und OpenCode in sbx getestet.
+- Research on sbx: installing without admin rights, secrets, network policy, IntelliJ MCP.
+- Codex and OpenCode tested in sbx.
 
-[Unveröffentlicht]: https://github.com/mgoericke/javamark-agent-sandbox/compare/plugin-v0.6.0...HEAD
+[Unreleased]: https://github.com/mgoericke/javamark-agent-sandbox/compare/plugin-v0.6.0...HEAD
 [0.6.0]: https://github.com/mgoericke/javamark-agent-sandbox/releases/tag/plugin-v0.6.0

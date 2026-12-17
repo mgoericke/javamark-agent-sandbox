@@ -40,14 +40,14 @@ async function readJson(req: IncomingMessage): Promise<any> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 64 * 1024) throw new UserError("Anfrage zu groß", 413);
+    if (size > 64 * 1024) throw new UserError("Request too large", 413);
     chunks.push(chunk);
   }
   if (!chunks.length) return {};
   try {
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
-    throw new UserError("Ungültiges JSON");
+    throw new UserError("Invalid JSON");
   }
 }
 
@@ -55,9 +55,9 @@ async function readJson(req: IncomingMessage): Promise<any> {
 async function listFolders(path: string | null) {
   const home = homedir();
   const target = resolve(path ? path.replace(/^~(?=$|\/)/, home) : home);
-  if (target !== home && !target.startsWith(home + sep)) throw new UserError("Nur Ordner im Home-Verzeichnis", 403);
+  if (target !== home && !target.startsWith(home + sep)) throw new UserError("Only folders inside your home directory", 403);
   const entries = await readdir(target, { withFileTypes: true }).catch(() => {
-    throw new UserError("Ordner nicht lesbar", 404);
+    throw new UserError("Folder not readable", 404);
   });
   const folders = entries
     .filter((e) => e.isDirectory() && !e.name.startsWith("."))
@@ -77,13 +77,13 @@ export function startServer({ backend, token, port }: ServerOptions) {
 
   async function findSandbox(id: string) {
     const s = (await backend.listSandboxes()).find((x) => x.id === id);
-    if (!s) throw new UserError(`Sandbox ${id} nicht gefunden`, 404);
+    if (!s) throw new UserError(`Sandbox ${id} not found`, 404);
     return s;
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     const auth = req.headers.authorization ?? "";
-    if (!auth.startsWith("Bearer ") || !sameToken(auth.slice(7), token)) return send(res, 401, { error: "Nicht angemeldet" });
+    if (!auth.startsWith("Bearer ") || !sameToken(auth.slice(7), token)) return send(res, 401, { error: "Not signed in" });
 
     const method = req.method ?? "GET";
     const parts = url.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent); // drop "api"
@@ -97,7 +97,7 @@ export function startServer({ backend, token, port }: ServerOptions) {
         return send(res, 200, await backend.listSandboxes());
       case "POST sandboxes": {
         const b = await readJson(req);
-        if (!AGENTS.includes(b.agent)) throw new UserError("Unbekannter Agent");
+        if (!AGENTS.includes(b.agent)) throw new UserError("Unknown agent");
         return send(res, 201, await backend.createSandbox({
           name: String(b.name ?? "").trim(),
           agent: b.agent,
@@ -120,7 +120,7 @@ export function startServer({ backend, token, port }: ServerOptions) {
         const sandbox = await findSandbox(id!);
         const info = await backend.info();
         const step = accessGuide(info.id, sandbox).steps.find((x) => x.id === (b.step as StepId));
-        if (!step) throw new UserError("Unbekannter Schritt");
+        if (!step) throw new UserError("Unknown step");
         if (info.id === "mock") return send(res, 200, { opened: false, demo: true, command: step.command });
         await launch(step, sandbox);
         return send(res, 200, { opened: true, command: step.command });
@@ -166,7 +166,7 @@ export function startServer({ backend, token, port }: ServerOptions) {
         return send(res, 200, await (await repos()).providers());
       case "GET repos": {
         const host = url.searchParams.get("host") as RepoHost;
-        if (host !== "github" && host !== "gitlab") throw new UserError("host muss github oder gitlab sein");
+        if (host !== "github" && host !== "gitlab") throw new UserError("host must be github or gitlab");
         return send(res, 200, await (await repos()).list(host, url.searchParams.get("q") ?? ""));
       }
       case "POST repos/:id": {
@@ -178,7 +178,7 @@ export function startServer({ backend, token, port }: ServerOptions) {
       case "GET folders":
         return send(res, 200, await listFolders(url.searchParams.get("path")));
     }
-    send(res, 404, { error: "Unbekannter Endpunkt" });
+    send(res, 404, { error: "Unknown endpoint" });
   }
 
   async function serveStatic(res: ServerResponse, pathname: string) {
@@ -198,24 +198,24 @@ export function startServer({ backend, token, port }: ServerOptions) {
     } catch {
       // SPA fallback: unknown paths get the app shell.
       if (!extname(rel)) return serveStatic(res, "/");
-      send(res, 404, { error: "Nicht gefunden" });
+      send(res, 404, { error: "Not found" });
     }
   }
 
   const server = createServer(async (req, res) => {
     // Guard against DNS rebinding: the browser must address us as localhost.
-    if (!allowedHosts.has(req.headers.host ?? "")) return send(res, 421, { error: "Falscher Host" });
+    if (!allowedHosts.has(req.headers.host ?? "")) return send(res, 421, { error: "Wrong host" });
     const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
     try {
       if (url.pathname.startsWith("/api/")) await api(req, res, url);
       else if (req.method === "GET") await serveStatic(res, url.pathname);
-      else send(res, 405, { error: "Methode nicht erlaubt" });
+      else send(res, 405, { error: "Method not allowed" });
     } catch (err) {
       if (err instanceof UserError) send(res, err.status, { error: err.message });
       else if (err instanceof NotImplementedError) send(res, 501, { error: err.message });
       else {
         console.error(err);
-        send(res, 500, { error: "Interner Fehler" });
+        send(res, 500, { error: "Internal error" });
       }
     }
   });

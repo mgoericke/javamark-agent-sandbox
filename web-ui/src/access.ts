@@ -41,7 +41,7 @@ function commands(backendId: string, s: Sandbox) {
 }
 
 export function accessGuide(backendId: string, s: Sandbox): AccessGuide {
-  if (!SAFE_NAME.test(s.name)) throw new UserError("Ungültiger Sandbox-Name", 400);
+  if (!SAFE_NAME.test(s.name)) throw new UserError("Invalid sandbox name", 400);
   const mac = process.platform === "darwin";
   const cmd = commands(backendId, s);
   const path = tilde(s.projectPath);
@@ -49,30 +49,30 @@ export function accessGuide(backendId: string, s: Sandbox): AccessGuide {
     steps: [
       {
         id: "agent",
-        title: "Mit dem Agenten arbeiten",
-        description: "Öffnet die Agent-Sitzung in der Sandbox und startet sie vorher, falls sie gestoppt ist. Beendest du die Sitzung, bleibt die Sandbox mit allen Dateien erhalten.",
+        title: "Work with the agent",
+        description: "Opens the agent session in the sandbox and starts the sandbox first if it is stopped. When you end the session, the sandbox and all its files are kept.",
         command: cmd.agent,
         launchable: mac,
       },
       {
         id: "shell",
-        title: "Shell in der Sandbox",
-        description: "Eine Bash in derselben Umgebung, z. B. für Builds, Tests oder git. Du siehst genau das, was der Agent sieht.",
+        title: "Shell inside the sandbox",
+        description: "A bash in the same environment, e.g. for builds, tests or git. You see exactly what the agent sees.",
         command: cmd.shell,
         launchable: mac,
       },
       {
         id: "ide",
-        title: "Projekt in IntelliJ öffnen",
-        description: "Der Projektordner liegt auf deinem Mac und ist in die Sandbox eingebunden. Änderungen des Agenten siehst du sofort in der IDE, und umgekehrt.",
+        title: "Open the project in IntelliJ",
+        description: "The project folder lives on your Mac and is mounted into the sandbox. You see the agent's changes in the IDE right away, and the other way round.",
         command: `idea ${sh(path)}`,
         launchable: mac,
       },
     ],
     notes: [
-      `Der Ordner ${path} ist in der Sandbox unter demselben Pfad eingebunden.`,
-      "Secrets setzt der Proxy beim Aufruf ein. In der Sandbox stehen nur Platzhalter, auch in env.",
-      "Zugriffe ins Netz außerhalb der erlaubten Domains landen im Netzwerk-Log.",
+      `The folder ${path} is mounted at the same path inside the sandbox.`,
+      "The proxy injects secrets when a request is made. The sandbox only contains placeholders, env included.",
+      "Network requests outside the allowed domains end up in the network log.",
     ],
   };
 }
@@ -81,7 +81,7 @@ const osa = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /** Open a step's command on this Mac: Terminal for agent/shell, IntelliJ for the project. */
 export async function launch(step: AccessStep, s: Sandbox): Promise<void> {
-  if (process.platform !== "darwin") throw new UserError("Direkt öffnen geht bisher nur auf macOS. Befehl bitte kopieren.", 501);
+  if (process.platform !== "darwin") throw new UserError("Opening directly only works on macOS so far. Please copy the command.", 501);
   try {
     if (step.id === "ide") {
       await run("open", ["-a", process.env.AGENT_SANDBOX_IDE_APP || "IntelliJ IDEA", "--", s.projectPath]);
@@ -94,6 +94,6 @@ export async function launch(step: AccessStep, s: Sandbox): Promise<void> {
     }
     await run("osascript", ["-e", `tell application "Terminal" to do script ${osa(step.command)}`, "-e", 'tell application "Terminal" to activate']);
   } catch (e: any) {
-    throw new UserError(`Konnte nicht öffnen: ${String(e?.stderr || e?.message || e).trim().split("\n").pop()}`, 502);
+    throw new UserError(`Could not open: ${String(e?.stderr || e?.message || e).trim().split("\n").pop()}`, 502);
   }
 }

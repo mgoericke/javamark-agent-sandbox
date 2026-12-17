@@ -1,20 +1,20 @@
-name: Idee vorschlagen
-description: Neue Funktion oder Verbesserung
+name: Suggest an idea
+description: A new feature or an improvement
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Welches Problem soll gelöst werden?
-      description: Beschreib die Situation, nicht gleich die Lösung.
+      label: What problem should this solve?
+      description: Describe the situation, not the solution right away.
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
-      label: Wie könnte es gehen?
+      label: How could it work?
   - type: textarea
     id: security
     attributes:
-      label: Auswirkung auf die Sicherheit
-      description: Bekommt ein Agent dadurch mehr Zugriff, etwa auf ein neues IDE-Tool, Dateien oder das Netz? Wenn ja, warum ist das vertretbar?
+      label: Security impact
+      description: Does this give an agent more access, for example to a new IDE tool, files or the network? If so, why is that acceptable?

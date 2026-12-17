@@ -55,17 +55,17 @@ export class MockBackend implements SandboxBackend {
     ] as const) {
       this.domains.set(domain, { domain, note, builtin: true });
     }
-    this.domains.set("nexus.intern.example", { domain: "nexus.intern.example", note: "Firmen-Nexus", builtin: false });
+    this.domains.set("nexus.intern.example", { domain: "nexus.intern.example", note: "Company Nexus", builtin: false });
 
     const running = [...this.sandboxes.values()].find((s) => s.status === "running")!;
     const demo: [number, string, string, string, NetworkEvent["action"], string?][] = [
       [1, "POST", "api.anthropic.com", "/v1/messages", "allowed"],
       [2, "GET", "registry.npmjs.org", "/typescript", "allowed"],
-      [3, "GET", "pastebin.com", "/raw/abc123", "blocked", "Domain nicht freigegeben"],
-      [5, "POST", "telemetry.example-tool.io", "/v2/events", "blocked", "Domain nicht freigegeben"],
+      [3, "GET", "pastebin.com", "/raw/abc123", "blocked", "Domain not allowed"],
+      [5, "POST", "telemetry.example-tool.io", "/v2/events", "blocked", "Domain not allowed"],
       [8, "GET", "repo.maven.apache.org", "/maven2/org/springframework/", "allowed"],
-      [9, "CONNECT", "169.254.169.254", "/", "blocked", "Link-local / Metadaten-Adresse"],
-      [14, "GET", "raw.githubusercontent.com", "/some/repo/main/install.sh", "blocked", "Domain nicht freigegeben"],
+      [9, "CONNECT", "169.254.169.254", "/", "blocked", "Link-local / metadata address"],
+      [14, "GET", "raw.githubusercontent.com", "/some/repo/main/install.sh", "blocked", "Domain not allowed"],
       [20, "POST", "api.github.com", "/repos/acme/order-service/pulls", "allowed"],
     ];
     this.events = demo.map(([m, method, host, path, action, reason]) => ({
@@ -86,7 +86,7 @@ export class MockBackend implements SandboxBackend {
 
   private get(id: string): Sandbox {
     const s = this.sandboxes.get(id);
-    if (!s) throw new UserError(`Sandbox ${id} nicht gefunden`, 404);
+    if (!s) throw new UserError(`Sandbox ${id} not found`, 404);
     return s;
   }
 
@@ -102,7 +102,7 @@ export class MockBackend implements SandboxBackend {
   }
 
   async info(): Promise<BackendInfo> {
-    return { id: "mock", label: "Demo (Mock)", available: true, version: "0.1.0", note: "Keine echte Sandbox. Alle Daten sind Beispieldaten im Speicher." };
+    return { id: "mock", label: "Demo (Mock)", available: true, version: "0.1.0", note: "No real sandbox. All data is in-memory sample data." };
   }
 
   async listSandboxes() {
@@ -111,12 +111,12 @@ export class MockBackend implements SandboxBackend {
 
   async createSandbox(input: CreateSandboxInput) {
     if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(input.name)) {
-      throw new UserError("Name: nur Kleinbuchstaben, Ziffern und Bindestriche (2 bis 41 Zeichen)");
+      throw new UserError("Name: lowercase letters, digits and hyphens only (2 to 41 characters)");
     }
     if ([...this.sandboxes.values()].some((s) => s.name === input.name)) {
-      throw new UserError(`Eine Sandbox namens "${input.name}" gibt es schon`, 409);
+      throw new UserError(`A sandbox named "${input.name}" already exists`, 409);
     }
-    if (!input.projectPath) throw new UserError("Bitte einen Projektordner wählen");
+    if (!input.projectPath) throw new UserError("Please choose a project folder");
     const id = randomUUID().slice(0, 8);
     const s: Sandbox = { id, name: input.name, agent: input.agent, projectPath: input.projectPath, status: "stopped", createdAt: now() };
     this.sandboxes.set(id, s);
@@ -138,7 +138,7 @@ export class MockBackend implements SandboxBackend {
 
   async removeSandbox(id: string) {
     const s = this.get(id);
-    if (s.status !== "stopped" && s.status !== "error") throw new UserError("Bitte die Sandbox zuerst stoppen", 409);
+    if (s.status !== "stopped" && s.status !== "error") throw new UserError("Please stop the sandbox first", 409);
     this.sandboxes.delete(id);
   }
 
@@ -148,8 +148,8 @@ export class MockBackend implements SandboxBackend {
 
   async setSecret(name: string, value: string, hosts: string[], scope = "global") {
     if (scope !== "global") this.get(scope);
-    if (!/^[A-Z_][A-Z0-9_]{0,63}$/.test(name)) throw new UserError("Name: Großbuchstaben, Ziffern und _ (wie eine Umgebungsvariable)");
-    if (!value) throw new UserError("Wert darf nicht leer sein");
+    if (!/^[A-Z_][A-Z0-9_]{0,63}$/.test(name)) throw new UserError("Name: uppercase letters, digits and _ (like an environment variable)");
+    if (!value) throw new UserError("Value must not be empty");
     const info: SecretInfo = { name, scope, hint: hint(value), hosts, updatedAt: now() };
     this.secrets.set(`${scope}/${name}`, { value, info });
     return info;
@@ -165,7 +165,7 @@ export class MockBackend implements SandboxBackend {
 
   async addDomain(domain: string, note?: string) {
     const d = domain.trim().toLowerCase();
-    if (!/^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,}$/.test(d)) throw new UserError("Ungültige Domain (z. B. example.com oder *.example.com)");
+    if (!/^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,}$/.test(d)) throw new UserError("Invalid domain (e.g. example.com or *.example.com)");
     const entry: AllowedDomain = { domain: d, note: note?.trim() || undefined, builtin: false };
     this.domains.set(d, entry);
     return entry;
@@ -173,7 +173,7 @@ export class MockBackend implements SandboxBackend {
 
   async removeDomain(domain: string) {
     const d = this.domains.get(domain);
-    if (d?.builtin) throw new UserError("Standard-Domains der Agents lassen sich hier nicht entfernen", 409);
+    if (d?.builtin) throw new UserError("The agents' default domains cannot be removed here", 409);
     this.domains.delete(domain);
   }
 

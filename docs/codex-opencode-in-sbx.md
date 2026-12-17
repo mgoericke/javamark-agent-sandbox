@@ -1,80 +1,80 @@
-# Codex und OpenCode in sbx – Testergebnis
+# Codex and OpenCode in sbx: test results
 
-Stand: 17.12.2026, geprüft auf Marks Mac mit sbx v0.57.0, Policy `balanced`.
-Getestet mit Wegwerf-Sandboxen auf leeren Ordnern unter `~/agent-sandbox/workspaces/`, einem
-**Dummy-Key** (`sk-proj-…CANARY`, pro Sandbox gesetzt) und `--static-mcp idea-safe`.
-Sandboxen, Test-Secrets und Ordner sind danach wieder entfernt.
+As of 2026-12-17, verified on a Mac with sbx v0.57.0 and the `balanced` policy.
+Tested with throwaway sandboxes on empty folders under `~/agent-sandbox/workspaces/`, a
+**dummy key** (`sk-proj-…CANARY`, set per sandbox) and `--static-mcp idea-safe`.
+The sandboxes, test secrets and folders were removed afterwards.
 
-## Kurzfassung
+## Summary
 
 | | Codex | OpenCode |
 | --- | --- | --- |
-| Kit / Version | `docker.io/sbx/codex`, codex-cli 0.177.4 | `docker.io/sbx/opencode`, opencode v2.6.1 |
-| Startet in sbx | ja, TUI kommt direkt zum Prompt (mit API-Key kein Login-Dialog) | ja |
-| Zugang | OpenAI-API-Key (`sbx secret set openai`) **oder** ChatGPT-Login (`sbx secret set openai --oauth`, nur global) | API-Key je Anbieter: OpenAI, Anthropic, Google, Groq, OpenRouter, xAI |
-| Echter Key im Container | nein, nur `proxy-managed` | nein, nur `proxy-managed` |
-| Key kommt beim Anbieter an | ja (OpenAI meldet `sk-proj-…NARY`, auch über WebSocket) | ja für OpenAI |
-| `idea-safe` | verbunden, nur freigegebene Tools, Filter greift | verbunden, nur freigegebene Tools, Filter greift |
-| Zusätzliche Domains nötig | keine (alles in `balanced` enthalten) | keine für OpenAI/Anthropic |
+| Kit / version | `docker.io/sbx/codex`, codex-cli 0.177.4 | `docker.io/sbx/opencode`, opencode v2.6.1 |
+| Runs in sbx | yes, the TUI goes straight to the prompt (no login dialog with an API key) | yes |
+| Access | OpenAI API key (`sbx secret set openai`) **or** ChatGPT login (`sbx secret set openai --oauth`, global only) | API key per provider: OpenAI, Anthropic, Google, Groq, OpenRouter, xAI |
+| Real key inside the container | no, only `proxy-managed` | no, only `proxy-managed` |
+| Key reaches the provider | yes (OpenAI reports `sk-proj-…NARY`, also over WebSocket) | yes for OpenAI |
+| `idea-safe` | connected, only allowed tools, filter works | connected, only allowed tools, filter works |
+| Extra domains needed | none (all included in `balanced`) | none for OpenAI/Anthropic |
 
-Beide Agents sind damit in sbx einsatzfähig. Einschränkung: **OpenCode kann das Claude-Abo (OAuth) nicht nutzen**,
-für Claude-Modelle braucht es einen echten Anthropic-API-Key.
+Both agents are usable in sbx. One limitation: **OpenCode cannot use a Claude subscription (OAuth)**;
+Claude models need a real Anthropic API key.
 
-## Secrets: Canary-Test
+## Secrets: canary test
 
-- `printf %s "$KEY" | sbx secret set openai --sandbox NAME` (Wert über stdin; ein `--value-stdin` gibt es bei `secret set` nicht).
-  Sandbox-gebundene Secrets verschwinden mit `sbx rm` automatisch.
-- Im Container: `OPENAI_API_KEY=proxy-managed`. Volltextsuche nach dem Dummy-Key über das ganze Dateisystem: kein Treffer.
-  Keine `~/.codex/auth.json`, keine `~/.local/share/opencode/auth.json`.
-- `curl https://api.openai.com/v1/models -H "Authorization: Bearer $OPENAI_API_KEY"` aus der Sandbox →
-  OpenAI antwortet „Incorrect API key provided: sk-proj-…NARY“. Der Proxy ersetzt den Platzhalter also auf dem Host.
-- OpenCode bekommt von sbx Platzhalter für **alle** bekannten Anbieter (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+- `printf %s "$KEY" | sbx secret set openai --sandbox NAME` (value via stdin; `secret set` has no `--value-stdin`).
+  Sandbox-scoped secrets disappear automatically with `sbx rm`.
+- Inside the container: `OPENAI_API_KEY=proxy-managed`. A full-text search for the dummy key across the whole file system: no match.
+  No `~/.codex/auth.json`, no `~/.local/share/opencode/auth.json`.
+- `curl https://api.openai.com/v1/models -H "Authorization: Bearer $OPENAI_API_KEY"` from the sandbox →
+  OpenAI answers "Incorrect API key provided: sk-proj-…NARY". So the proxy replaces the placeholder on the host.
+- sbx gives OpenCode placeholders for **all** known providers (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
   `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `GITHUB_TOKEN`),
-  auch wenn dafür kein Secret hinterlegt ist. `opencode auth list` zeigt sie als „environment“.
+  even when no secret is stored for them. `opencode auth list` shows them as "environment".
 
-## Codex im Detail
+## Codex in detail
 
-- `sbx run --name …` startet die TUI ohne Login-Abfrage, wenn ein OpenAI-Secret existiert (`sbx inspect` zeigt `Auth mode: api_key · openai`).
-- `codex exec` (nicht interaktiv) meldet dagegen „Not logged in“. Abhilfe: `CODEX_API_KEY=$OPENAI_API_KEY codex exec …`,
-  der Platzhalter wird vom Proxy ersetzt. Relevant, falls die UI Codex später nicht interaktiv startet.
-- Ohne Secret startet Codex ausgeloggt. `codex login` (Device-Code) in der Sandbox funktioniert laut sbx, das Token
-  liegt dann aber **im Container** und gilt nur für diese Sandbox. Für die Firma also besser API-Key oder `--oauth` auf dem Host.
-- sbx konfiguriert Codex mit `approval_policy = "never"` und `sandbox_mode = "danger-full-access"`. Das ist gewollt:
-  die microVM ist die Grenze, Codex' eigene Sandbox wäre doppelt.
-- Domains: `api.openai.com`, `chatgpt.com` (Modellliste unter `/backend-api/codex/models`, auch mit API-Key),
-  `ab.chatgpt.com` (Telemetrie), `github.com`/`api.github.com`/`raw.githubusercontent.com` (Update- und Release-Check).
-- Beim Start bietet Codex ein **Selbst-Update** per `curl https://chatgpt.com/codex/install.sh | sh` an. In der Sandbox harmlos
-  (betrifft nur die VM), aber das Image-Update sollte über sbx (`--pull`) laufen, nicht über den Agent.
+- `sbx run --name …` starts the TUI without a login prompt when an OpenAI secret exists (`sbx inspect` shows `Auth mode: api_key · openai`).
+- `codex exec` (non-interactive), however, reports "Not logged in". Workaround: `CODEX_API_KEY=$OPENAI_API_KEY codex exec …`;
+  the proxy replaces the placeholder. This matters if a UI ever starts Codex non-interactively.
+- Without a secret, Codex starts logged out. According to sbx, `codex login` (device code) works inside the sandbox, but the token
+  then lives **inside the container** and only applies to that sandbox. At work, an API key or `--oauth` on the host is the better choice.
+- sbx configures Codex with `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`. That is intended:
+  the microVM is the boundary, and Codex' own sandbox would be redundant.
+- Domains: `api.openai.com`, `chatgpt.com` (model list at `/backend-api/codex/models`, even with an API key),
+  `ab.chatgpt.com` (telemetry), `github.com`/`api.github.com`/`raw.githubusercontent.com` (update and release checks).
+- On start, Codex offers a **self-update** via `curl https://chatgpt.com/codex/install.sh | sh`. Harmless in the sandbox
+  (it only affects the VM), but image updates should go through sbx (`--pull`), not through the agent.
 
-## OpenCode im Detail
+## OpenCode in detail
 
-- `opencode run -m openai/<modell> "…"` erreicht OpenAI mit dem injizierten Key.
-- `opencode run -m anthropic/claude-haiku-4-5 "…"` → „invalid x-api-key“. Das globale `anthropic`-Secret ist bei Mark ein
-  **OAuth-Login** (Claude-Abo). Den reicht sbx nur an Claude Code weiter; für OpenCode läuft `api.anthropic.com` ohne Injektion
-  durch (`sbx policy log`: `forward-bypass`). Für OpenCode mit Claude-Modellen also einen API-Key aus der Anthropic-Console
-  als Secret hinterlegen (sinnvoll pro Sandbox: `sbx secret set anthropic --sandbox NAME`).
-- Domains: `models.opencode.ai` (Modellkatalog), `openrouter.ai` (fragt beim Start ab, auch ohne Key), plus der Anbieter.
-- `opencode mcp list` zeigt „No MCP servers configured“, obwohl der Gateway in `~/.config/opencode/opencode.json` steht und
-  laut Log verbunden ist (`mcp connected server=mcp-gateway tools=20`). Anzeigefehler des CLI, kein Funktionsproblem.
+- `opencode run -m openai/<model> "…"` reaches OpenAI with the injected key.
+- `opencode run -m anthropic/claude-haiku-4-5 "…"` → "invalid x-api-key". In this setup the global `anthropic` secret is an
+  **OAuth login** (Claude subscription). sbx passes that only to Claude Code; for OpenCode, `api.anthropic.com` goes through
+  without injection (`sbx policy log`: `forward-bypass`). To use Claude models in OpenCode, store an API key from the Anthropic
+  Console as a secret (ideally per sandbox: `sbx secret set anthropic --sandbox NAME`).
+- Domains: `models.opencode.ai` (model catalog), `openrouter.ai` (queried at start, even without a key), plus the provider.
+- `opencode mcp list` shows "No MCP servers configured", even though the gateway is in `~/.config/opencode/opencode.json` and
+  the log says it is connected (`mcp connected server=mcp-gateway tools=20`). A display bug in the CLI, not a functional problem.
 
-## IntelliJ-MCP `idea-safe`
+## IntelliJ MCP `idea-safe`
 
-Beide Kits tragen den sbx-Gateway automatisch ein (`mcp-gateway` → `http://mcp-gateway.docker.internal/mcp`, Bearer `proxy-managed`).
-Von beiden Sandboxen aus über den Gateway geprüft:
+Both kits register the sbx gateway automatically (`mcp-gateway` → `http://mcp-gateway.docker.internal/mcp`, bearer `proxy-managed`).
+Checked through the gateway from both sandboxes:
 
-- `tools/list` liefert nur die freigegebenen Tools (Suche, Lesen, Inspections, Refactoring, Git-Status), kein Terminal, keine Run-Konfigurationen.
+- `tools/list` returns only the allowed tools (search, read, inspections, refactoring, Git status), no terminal, no run configurations.
 - `tools/call execute_terminal_command` → `unknown tool`.
-- `list_directory_tree` → Ablehnung durch das Plugin, weil der Testordner in IntelliJ nicht als Projekt offen war.
-  Die Zuordnung Sandbox → Workspace über `X-SBX-Sandbox-Name` funktioniert also auch für Codex und OpenCode.
+- `list_directory_tree` → rejected by the plugin, because the test folder was not open as a project in IntelliJ.
+  So mapping sandbox → workspace via `X-SBX-Sandbox-Name` works for Codex and OpenCode too.
 
-## Was das für Plugin und Web-UI heißt
+## What this means for the plugin and the web UI
 
-Nur beschrieben, nicht umgesetzt (Plugin wird parallel entwickelt):
+Described only, not implemented (the plugin is developed in parallel):
 
-1. **Anlegen ohne passendes Secret warnen.** `sbx create codex|opencode` warnt nur in der Konsole. Plugin/UI sollte vor dem
-   Anlegen prüfen (`sbx secret ls`), ob `openai` (Codex) bzw. mindestens ein Anbieter-Key (OpenCode) existiert, und sonst auf
-   die Secrets-Seite verweisen.
-2. **Hinweis „Claude-Abo gilt nur für Claude Code“** bei OpenCode, wenn `anthropic` nur als OAuth hinterlegt ist.
-3. **ChatGPT-Login für Codex** anbieten: `sbx secret set openai --oauth` öffnet einen Browser-Login und gilt nur global.
-4. **Secrets pro Sandbox** sind für Tests und für verschiedene Kunden-Keys praktisch, weil sie beim Löschen der Sandbox mit verschwinden.
-5. Agent-spezifische Anleitung im Panel „So arbeitest du damit“: Codex nicht interaktiv nur mit `CODEX_API_KEY=$OPENAI_API_KEY`.
+1. **Warn when creating a sandbox without a matching secret.** `sbx create codex|opencode` only warns in the console. The plugin/UI
+   should check before creating (`sbx secret ls`) whether `openai` (Codex) or at least one provider key (OpenCode) exists, and
+   otherwise point to the secrets page.
+2. **Note "a Claude subscription only works for Claude Code"** for OpenCode when `anthropic` is stored only as OAuth.
+3. **Offer ChatGPT login for Codex:** `sbx secret set openai --oauth` opens a browser login and applies globally only.
+4. **Secrets per sandbox** are handy for tests and for different customer keys, because they disappear when the sandbox is deleted.
+5. Agent-specific guidance in the "how to work with it" panel: non-interactive Codex only with `CODEX_API_KEY=$OPENAI_API_KEY`.

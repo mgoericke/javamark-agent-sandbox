@@ -1,21 +1,21 @@
-## Was ändert sich?
+## What changes?
 
-<!-- Kurz, aus Sicht von Nutzerinnen und Nutzern. -->
+<!-- Briefly, from the user's point of view. -->
 
-## Warum?
+## Why?
 
-<!-- Issue verlinken, falls es eines gibt: Closes #… -->
+<!-- Link the issue if there is one: Closes #… -->
 
-## Sicherheit
+## Security
 
-- [ ] Agents bekommen dadurch **keinen** zusätzlichen Zugriff (IDE-Tools, Dateien, Netz, Secrets)
-- [ ] oder: zusätzlicher Zugriff, begründet unten
+- [ ] Agents get **no** additional access through this (IDE tools, files, network, secrets)
+- [ ] or: additional access, justified below
 
-<!-- Bei neuen IDE-Tools in der Allowlist: Warum kann das Tool keinen Code auf dem Host ausführen und den Projektordner nicht verlassen? -->
+<!-- For new IDE tools on the allowlist: why can the tool not run code on the host or leave the project folder? -->
 
-## Getestet
+## Tested
 
-- [ ] `./gradlew test` (Plugin)
-- [ ] `npm run typecheck` (Web-UI)
-- [ ] von Hand mit einer echten sbx-Sandbox, und zwar so: …
-- [ ] CHANGELOG unter „Unveröffentlicht“ ergänzt
+- [ ] `./gradlew test` (plugin)
+- [ ] `npm run typecheck` (web UI)
+- [ ] by hand with a real sbx sandbox, like this: …
+- [ ] CHANGELOG updated under "Unreleased"

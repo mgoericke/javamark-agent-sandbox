@@ -32,4 +32,4 @@ export { createSbxBackend } from "./sbx.ts";
 
 /** agentbox on Colima. Fallback if sbx is not an option. */
 export const createAgentboxBackend = () =>
-  stubBackend("agentbox", "agentbox (Colima)", "Ausweichlösung, noch nicht angebunden.");
+  stubBackend("agentbox", "agentbox (Colima)", "Fallback, not connected yet.");

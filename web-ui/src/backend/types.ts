@@ -115,7 +115,7 @@ export interface SandboxBackend {
 
 export class NotImplementedError extends Error {
   constructor(backend: string, op: string) {
-    super(`${backend}: "${op}" ist noch nicht angebunden`);
+    super(`${backend}: "${op}" is not implemented yet`);
     this.name = "NotImplementedError";
   }
 }

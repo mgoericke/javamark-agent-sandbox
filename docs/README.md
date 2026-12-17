@@ -1,7 +1,7 @@
-# Dokumentation
+# Documentation
 
-| Datei | Inhalt |
+| File | Contents |
 | --- | --- |
-| [sbx-erkenntnisse.md](sbx-erkenntnisse.md) | Recherche und Live-Tests zu Docker Sandboxes (sbx): Installation ohne Admin-Rechte, Secrets, Netzwerk-Policy, IntelliJ-MCP. Arbeitsstand vom 17.12.2026, die aktuelle Architektur steht in der [Haupt-README](../README.md). |
-| [codex-opencode-in-sbx.md](codex-opencode-in-sbx.md) | Live-Test von Codex und OpenCode in sbx: Login/Keys, Canary-Test der Secrets, nötige Domains, `idea-safe`, Folgen für Plugin und Web-UI (17.12.2026). |
-| [images/](images/) | Screenshots für die READMEs |
+| [sbx-findings.md](sbx-findings.md) | Research and live tests of Docker Sandboxes (sbx): installing without admin rights, secrets, network policy, IntelliJ MCP. Snapshot from 2026-12-17; the current architecture is described in the [main README](../README.md). |
+| [codex-opencode-in-sbx.md](codex-opencode-in-sbx.md) | Live test of Codex and OpenCode in sbx: logins and keys, secret canary test, required domains, `idea-safe`, consequences for the plugin and the web UI (2026-12-17). |
+| [images/](images/) | Screenshots for the READMEs |

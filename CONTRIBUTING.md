@@ -1,53 +1,53 @@
-# Mitmachen
+# Contributing
 
-Danke für dein Interesse! Fehlerberichte, Ideen und Pull Requests sind willkommen.
+Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 
-## Bevor du loslegst
+## Before you start
 
-- **Sicherheitslücken** bitte nicht als Issue melden, sondern wie in [SECURITY.md](SECURITY.md) beschrieben.
-- Größere Änderungen bitte erst in einem Issue besprechen, damit niemand umsonst arbeitet.
-- Die **Web-UI ist eingefroren**: Fehlerbehebungen ja, neue Funktionen bitte im [IntelliJ-Plugin](intellij-plugin/).
+- Please report **security vulnerabilities** as described in [SECURITY.md](SECURITY.md), not as an issue.
+- Please discuss larger changes in an issue first, so nobody works in vain.
+- The **web UI is frozen**: bug fixes are welcome, new features belong in the [IntelliJ plugin](intellij-plugin/).
 
-## Entwicklungsumgebung
+## Development setup
 
-Voraussetzungen: macOS, [sbx](https://docs.docker.com/ai/sandboxes/) (eingerichtet mit `sbx login` und
-`sbx policy init balanced`), JDK 21, IntelliJ IDEA 2025.3 oder neuer, Node.js 22.18 oder neuer für die Web-UI.
+Requirements: macOS, [sbx](https://docs.docker.com/ai/sandboxes/) (set up with `sbx login` and
+`sbx policy init balanced`), JDK 21, IntelliJ IDEA 2025.3 or newer, Node.js 22.18 or newer for the web UI.
 
-### IntelliJ-Plugin
+### IntelliJ plugin
 
 ```bash
 cd intellij-plugin
-./gradlew test          # Filterlogik: Allowlist, Pfade, Symlinks, Sandbox-Kennung
-./gradlew runIde        # IDE-Sandbox mit dem Plugin starten
-./gradlew buildPlugin   # ZIP unter build/distributions/
+./gradlew test          # filter logic: allowlist, paths, symlinks, sandbox identity
+./gradlew runIde        # start a sandboxed IDE with the plugin
+./gradlew buildPlugin   # ZIP in build/distributions/
 ```
 
-Mehr dazu in [intellij-plugin/README.md](intellij-plugin/README.md).
+More in [intellij-plugin/README.md](intellij-plugin/README.md).
 
-### Web-UI
+### Web UI
 
 ```bash
 cd web-ui
 npm install
 npm run typecheck
-npm start               # Demo-Modus mit Beispieldaten, mit -- --backend sbx gegen echtes sbx
+npm start               # demo mode with sample data; add -- --backend sbx to use real sbx
 ```
 
-## Regeln für Änderungen
+## Rules for changes
 
-- **Sicherheit vor Komfort:** Der MCP-Filter arbeitet mit einer **Allowlist**. Neue IDE-Tools sind gesperrt, bis
-  sie bewusst freigegeben werden. Jede Freigabe braucht eine Begründung im PR, warum das Tool keinen Code auf dem Host
-  ausführen und den Projektordner nicht verlassen kann.
-- **Befehle nie über eine Shell:** sbx, git und andere Programme werden mit Argument-Listen aufgerufen
-  (`execFile` bzw. `GeneralCommandLine`), nie als zusammengesetzter Shell-String.
-- **Secrets nie lesen oder loggen:** Werte gehen nur per stdin an sbx und werden nicht zurückgelesen.
-- **Tests:** Änderungen am Filter brauchen Tests in `intellij-plugin/src/test`.
-- **Sprache:** Oberfläche, Doku und Commit-Nachrichten sind auf Deutsch, Code und Bezeichner auf Englisch.
-- **Commits:** kurze Betreffzeile im Imperativ oder als Zusammenfassung, z. B. „Plugin: Secrets pro Sandbox“.
-  Was sich für Nutzer ändert, kommt in den [CHANGELOG](CHANGELOG.md) unter „Unveröffentlicht“.
+- **Security before convenience:** the MCP filter uses an **allowlist**. New IDE tools stay blocked until someone
+  allows them on purpose. Every addition needs a reason in the PR explaining why the tool cannot run code on the
+  host and cannot leave the project folder.
+- **Never run commands through a shell:** sbx, git and other programs are called with argument lists
+  (`execFile` or `GeneralCommandLine`), never as a concatenated shell string.
+- **Never read or log secrets:** values go to sbx via stdin only and are never read back.
+- **Tests:** changes to the filter need tests in `intellij-plugin/src/test`.
+- **Language:** docs, UI texts, code and commit messages are in English. Translations of the UI are welcome.
+- **Commits:** a short subject line in the imperative or as a summary, e.g. "Plugin: secrets per sandbox".
+  Anything that changes for users goes into the [CHANGELOG](CHANGELOG.md) under "Unreleased".
 
-## Pull Requests
+## Pull requests
 
-1. Fork bzw. Branch von `main` anlegen.
-2. Tests und Typprüfung laufen lassen.
-3. PR mit der Vorlage öffnen und beschreiben, was sich ändert und wie du es getestet hast.
+1. Fork or create a branch from `main`.
+2. Run the tests and the type check.
+3. Open a PR using the template and describe what changes and how you tested it.

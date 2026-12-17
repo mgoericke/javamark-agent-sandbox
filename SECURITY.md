@@ -1,58 +1,57 @@
-# Sicherheit
+# Security
 
-Dieses Projekt soll KI-Agents von deinem Rechner fernhalten. Sicherheitslücken nehmen wir deshalb besonders ernst.
+This project exists to keep AI agents away from your machine, so we take security issues especially seriously.
 
-## Eine Lücke melden
+## Reporting a vulnerability
 
-Bitte **kein öffentliches Issue** anlegen. Melde Lücken vertraulich über GitHub:
-*Security › Report a vulnerability* in diesem Repository.
+Please **do not open a public issue**. Report vulnerabilities privately through GitHub:
+*Security › Report a vulnerability* in this repository.
 
-Hilfreich sind:
+Helpful details:
 
-- betroffene Komponente (IntelliJ-Plugin, Web-UI, Doku) und Version bzw. Commit
-- was ein Agent in der Sandbox damit erreichen kann, etwa Befehle auf dem Host, Dateien außerhalb des Projekts, Secrets oder Netzwerkzugriffe an der Policy vorbei
-- Schritte zum Nachstellen
+- the affected component (IntelliJ plugin, web UI, docs) and the version or commit
+- what an agent inside the sandbox can achieve with it, such as running commands on the host, touching files outside the project, reading secrets, or reaching the network past the policy
+- steps to reproduce
 
-Wir bestätigen den Eingang innerhalb von 7 Tagen und melden uns mit einer Einschätzung.
-Bitte gib uns Zeit für eine Korrektur, bevor du Details veröffentlichst.
+We acknowledge reports within 7 days and follow up with an assessment.
+Please give us time to ship a fix before you publish details.
 
-## Was in den Geltungsbereich fällt
+## In scope
 
-- **MCP-Filter `idea-safe` im Plugin:** Jeder Weg, ein gesperrtes IDE-Tool aufzurufen, die Allowlist zu umgehen
-  oder Dateien außerhalb des Projektordners der aufrufenden Sandbox zu lesen oder zu ändern. Das umfasst auch
-  Pfad-Tricks, Symlinks, Archiv-Einträge und eine fehlende oder gefälschte Sandbox-Kennung.
-- **Token-Schutz** des MCP-Endpunkts (`127.0.0.1:64480`) und der Web-UI.
-- **Web-UI:** DNS-Rebinding, CSRF, Befehlsausführung über Eingaben (Repo-Adressen, Pfade, Sandbox-Namen),
-  Zugriff ohne Token.
-- **Befehle auf dem Host:** Alles, was Eingaben aus einer Sandbox oder dem Browser in einen Befehl auf dem Host
-  bringt (Terminal, IntelliJ, `git clone`, `sbx`).
+- **The `idea-safe` MCP filter in the plugin:** any way to call a blocked IDE tool, bypass the allowlist, or read
+  or change files outside the calling sandbox's project folder. This includes path tricks, symlinks, archive
+  entries and a missing or forged sandbox identity.
+- **Token protection** of the MCP endpoint (`127.0.0.1:64480`) and of the web UI.
+- **Web UI:** DNS rebinding, CSRF, command execution through input (repository URLs, paths, sandbox names),
+  access without a token.
+- **Commands on the host:** anything that gets input from a sandbox or the browser into a command on the host
+  (terminal, IntelliJ, `git clone`, `sbx`).
 
-## Was nicht in den Geltungsbereich fällt
+## Out of scope
 
-- Lücken in **sbx** selbst, also microVM, Proxy, Secret-Injektion oder Netzwerk-Policy. Diese bitte an Docker melden.
-- Lücken in **IntelliJ IDEA** oder ihrem eingebauten MCP-Server. Diese bitte an JetBrains melden.
-- Angriffe, die schon Zugriff auf deinen Benutzer auf dem Host voraussetzen.
+- Vulnerabilities in **sbx** itself, that is the microVM, proxy, secret injection or network policy. Please report those to Docker.
+- Vulnerabilities in **IntelliJ IDEA** or its built-in MCP server. Please report those to JetBrains.
+- Attacks that already require access to your user account on the host.
 
-## Sicherheitsmodell in Kürze
+## Security model at a glance
 
-| Ebene | Schutz | Zuständig |
+| Layer | Protection | Provided by |
 | --- | --- | --- |
-| Isolation | eigene microVM pro Sandbox, nur der Projektordner ist eingebunden | sbx |
-| Netz | Default-Deny über den Host-Proxy, Freigaben pro Domain | sbx |
-| Secrets | Platzhalter in der Sandbox, der echte Wert wird erst auf dem Host und nur per HTTPS eingesetzt | sbx |
-| IDE-Zugriff | Token, Allowlist, Beschränkung auf den Projektordner der aufrufenden Sandbox | Plugin (`idea-safe`) |
-| Oberflächen | nur `127.0.0.1`, Token, `execFile` statt Shell | Plugin, Web-UI |
+| Isolation | one microVM per sandbox, only the project folder is mounted | sbx |
+| Network | default deny through the host proxy, allowed per domain | sbx |
+| Secrets | a placeholder inside the sandbox; the real value is injected on the host, over HTTPS only | sbx |
+| IDE access | token, allowlist, limited to the calling sandbox's project folder | plugin (`idea-safe`) |
+| UIs | `127.0.0.1` only, token, `execFile` instead of a shell | plugin, web UI |
 
-## Bekannte Grenzen
+## Known limits
 
-- **Die IDE läuft außerhalb der Sandbox** mit deinen Rechten. Startest du in IntelliJ einen Build, Test oder eine
-  Run-Konfiguration, laufen vom Agenten geänderte Build-Skripte (Gradle, Maven, npm) auf dem Host. Prüfe solche
-  Änderungen vorher.
-- Der eingebaute MCP-Server von IntelliJ hat selbst **keine Authentifizierung**. Der Filter schützt nur den Weg
-  aus der Sandbox. Andere Programme auf deinem Rechner erreichen `127.0.0.1:64342` weiterhin direkt.
-- Der ungefilterte sbx-Eintrag `idea` würde den Filter umgehen. Plugin und Web-UI hängen ihn nie an eine Sandbox,
-  und die Oberflächen bieten an, ihn zu entfernen.
-- Freigegebene Domains sind Kanäle nach draußen. Ein Agent kann über jede erlaubte Domain Daten senden.
-  Halte die Allowlist knapp.
-- Secrets mit Platzhalter schützen den Wert, aber nicht seine Verwendung: Ein Agent kann den Platzhalter in
-  Anfragen an die freigegebenen Hosts einsetzen.
+- **The IDE runs outside the sandbox** with your permissions. If you start a build, a test or a run configuration
+  in IntelliJ, build scripts the agent changed (Gradle, Maven, npm) run on the host. Review such changes first.
+- IntelliJ's built-in MCP server has **no authentication** of its own. The filter only protects the path from
+  the sandbox. Other programs on your machine can still reach `127.0.0.1:64342` directly.
+- The unfiltered sbx entry `idea` would bypass the filter. The plugin and the web UI never attach it to a sandbox,
+  and both offer to remove it.
+- Allowed domains are channels to the outside. An agent can send data to any allowed domain.
+  Keep the allowlist short.
+- Placeholder secrets protect the value, not its use: an agent can put the placeholder into requests to the
+  allowed hosts.

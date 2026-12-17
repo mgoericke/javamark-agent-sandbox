@@ -1,39 +1,39 @@
-name: Fehler melden
-description: Etwas funktioniert nicht wie erwartet
+name: Report a bug
+description: Something doesn't work as expected
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Danke für die Meldung! **Sicherheitslücken bitte nicht hier**, sondern vertraulich wie in [SECURITY.md](https://github.com/mgoericke/javamark-agent-sandbox/blob/main/SECURITY.md) beschrieben.
-        Bitte keine Secrets, Tokens oder internen Hostnamen in Logs oder Screenshots.
+        Thanks for reporting! **Please don't report security vulnerabilities here.** Report them privately as described in [SECURITY.md](https://github.com/mgoericke/javamark-agent-sandbox/blob/main/SECURITY.md).
+        Please keep secrets, tokens and internal hostnames out of logs and screenshots.
   - type: dropdown
     id: component
     attributes:
-      label: Komponente
-      options: [IntelliJ-Plugin, Web-UI, Doku]
+      label: Component
+      options: [IntelliJ plugin, Web UI, Docs]
     validations:
       required: true
   - type: textarea
     id: what
     attributes:
-      label: Was ist passiert?
-      description: Und was hättest du stattdessen erwartet?
+      label: What happened?
+      description: And what did you expect instead?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Schritte zum Nachstellen
+      label: Steps to reproduce
       placeholder: |
-        1. Sandbox mit Agent … anlegen
+        1. Create a sandbox with agent …
         2. …
     validations:
       required: true
   - type: input
     id: versions
     attributes:
-      label: Versionen
+      label: Versions
       description: Plugin (Settings › Plugins), IntelliJ, `sbx version`, macOS
       placeholder: "Plugin 0.6.0, IntelliJ 2026.3.1, sbx v0.57.0, macOS 27.2"
     validations:
@@ -42,10 +42,10 @@ body:
     id: agent
     attributes:
       label: Agent
-      options: [Claude Code, Codex, OpenCode, anderer / egal]
+      options: [Claude Code, Codex, OpenCode, other / doesn't matter]
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: z. B. aus `idea.log` oder der Ausgabe von `sbx … --debug`. Bitte vorher bereinigen.
+      description: e.g. from `idea.log` or the output of `sbx … --debug`. Please redact them first.
       render: text

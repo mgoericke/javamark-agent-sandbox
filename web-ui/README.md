@@ -1,72 +1,72 @@
-# Agent Sandbox – Web-UI
+# Agent Sandbox – web UI
 
-> **Status: eingefroren, optional.** Die Hauptoberfläche ist das [IntelliJ-Plugin](../intellij-plugin/).
-> Die Web-UI bleibt als Alternative für alle, die kein IntelliJ nutzen. Sie bekommt Fehlerbehebungen,
-> aber keine neuen Funktionen.
+> **Status: frozen, optional.** The main UI is the [IntelliJ plugin](../intellij-plugin/).
+> The web UI stays as an alternative for people who don't use IntelliJ. It gets bug fixes,
+> but no new features.
 
-Lokale Web-Oberfläche für sbx-Sandboxen (Claude Code, Codex, OpenCode). Sie läuft als normales Programm unter
-deinem Benutzer, ohne Systemdienst und ohne sudo. Sie lauscht nur auf `127.0.0.1` und verlangt ein Token,
-das bei jedem Start neu erzeugt wird.
+A local web UI for sbx sandboxes (Claude Code, Codex, OpenCode). It runs as a regular program under your user,
+without a system service and without sudo. It listens on `127.0.0.1` only and requires a token that is
+generated fresh on every start.
 
-## Starten
+## Running it
 
 ```bash
-npm install                     # nur TypeScript als Dev-Abhängigkeit
-npm start -- --backend sbx      # öffnet den Browser mit http://127.0.0.1:7420/#token=…
+npm install                     # TypeScript is the only dev dependency
+npm start -- --backend sbx      # opens the browser at http://127.0.0.1:7420/#token=…
 ```
 
-| Option | Bedeutung |
+| Option | Meaning |
 | --- | --- |
-| `--backend mock\|sbx\|agentbox` | `mock` (Standard) zeigt Beispieldaten, `sbx` arbeitet echt, `agentbox` ist nur ein Platzhalter |
-| `--port 7420` | Port auf 127.0.0.1 |
-| `--no-open` | Browser nicht automatisch öffnen |
+| `--backend mock\|sbx\|agentbox` | `mock` (default) shows sample data, `sbx` works for real, `agentbox` is only a placeholder |
+| `--port 7420` | Port on 127.0.0.1 |
+| `--no-open` | Don't open the browser automatically |
 
-| Umgebungsvariable | Bedeutung |
+| Environment variable | Meaning |
 | --- | --- |
-| `AGENT_SANDBOX_UI_TOKEN` | Festes Token, z. B. für Tests |
-| `AGENT_SANDBOX_WORKSPACE` | Standardordner für Repo-Klone (sonst `~/agent-sandbox/workspaces`) |
-| `AGENT_SANDBOX_TERMINAL` | `ghostty` statt Terminal.app für „Im Terminal öffnen“ |
-| `AGENT_SANDBOX_IDE_APP` | IDE-App für „In IntelliJ öffnen“ (Standard `IntelliJ IDEA`) |
-| `SBX_BIN` | Pfad zur sbx-Binary |
+| `AGENT_SANDBOX_UI_TOKEN` | A fixed token, e.g. for tests |
+| `AGENT_SANDBOX_WORKSPACE` | Default folder for repository clones (otherwise `~/agent-sandbox/workspaces`) |
+| `AGENT_SANDBOX_TERMINAL` | `ghostty` instead of Terminal.app for "Open in Terminal" |
+| `AGENT_SANDBOX_IDE_APP` | IDE app for "Open in IntelliJ" (default `IntelliJ IDEA`) |
+| `SBX_BIN` | Path to the sbx binary |
 
-Beim Start schreibt die UI Port und Token nach `~/.config/agent-sandbox/ui.json` (nur für dich lesbar) und
-löscht die Datei beim Beenden.
+On start, the UI writes its port and token to `~/.config/agent-sandbox/ui.json` (readable only by you) and
+deletes the file when it exits.
 
-## Funktionen
+## Features
 
-- **Sandboxen:** Übersicht, Starten, Stoppen, Entfernen. Pro Sandbox zeigt „So arbeitest du damit“ die Befehle
-  für Agent-Sitzung, Shell und IntelliJ, zum Kopieren oder direkt zum Öffnen.
-- **Neue Sandbox:** aus einem lokalen Ordner oder einem GitHub-/GitLab-Repo. Repos werden auf dem Host geklont,
-  der Zielordner wird angezeigt und lässt sich ändern. Die Repo-Liste kommt aus der `gh`- bzw. `glab`-CLI.
-- **Secrets:** global oder nur für eine Sandbox. Werte gehen per stdin an sbx und werden nie zurückgelesen.
-- **Erlaubte Domains** und **Netzwerk-Log** (geblockte Zugriffe mit einem Klick freigeben).
-- **IntelliJ-MCP:** zeigt, ob der gefilterte Zugang `idea-safe` aus dem Plugin registriert ist, und warnt vor
-  dem ungefilterten Eintrag `idea`. Die Freigaben selbst verwaltet das Plugin.
+- **Sandboxes:** overview, start, stop, remove. For each sandbox, "How to work with it" shows the commands
+  for an agent session, a shell and IntelliJ, to copy or to open directly.
+- **New sandbox:** from a local folder or a GitHub/GitLab repository. Repositories are cloned on the host;
+  the target folder is shown and can be changed. The repository list comes from the `gh` or `glab` CLI.
+- **Secrets:** global or for one sandbox only. Values go to sbx via stdin and are never read back.
+- **Allowed domains** and a **network log** (allow blocked requests with one click).
+- **IntelliJ MCP:** shows whether the plugin's filtered `idea-safe` endpoint is registered, and warns about
+  the unfiltered `idea` entry. The plugin manages what is allowed.
 
-<img src="../docs/images/web-ui-sandboxen.jpg" alt="Sandbox-Übersicht" width="70%">
+<img src="../docs/images/web-ui-sandboxen.jpg" alt="Sandbox overview" width="70%">
 
-## Aufbau
+## Layout
 
 ```
-src/cli.ts                 Start, Token, Browser öffnen
-src/server.ts              HTTP-Server (node:http), REST-API unter /api, statische Dateien
-src/backend/types.ts       Schnittstelle SandboxBackend – die Oberfläche kennt nur diese
-src/backend/sbx.ts         sbx über die CLI (execFile, --json, --no-input)
-src/backend/mock.ts        Demo-Backend mit Beispieldaten im Speicher
-src/backend/stub.ts        Platzhalter für agentbox
-src/backend/mcp-groups.ts  Tool-Gruppen für die Demo
-src/repos.ts               Repos als Projektquelle (gh/glab, git clone auf dem Host)
-src/access.ts              „So arbeitest du damit“: Befehle und Öffnen im Terminal/IntelliJ
-public/                    Oberfläche: HTML, CSS, ein ES-Modul, kein Build-Schritt
+src/cli.ts                 start, token, open the browser
+src/server.ts              HTTP server (node:http), REST API under /api, static files
+src/backend/types.ts       SandboxBackend interface – the only thing the UI knows about
+src/backend/sbx.ts         sbx via the CLI (execFile, --json, --no-input)
+src/backend/mock.ts        demo backend with in-memory sample data
+src/backend/stub.ts        placeholder for agentbox
+src/backend/mcp-groups.ts  tool groups for the demo
+src/repos.ts               repositories as a project source (gh/glab, git clone on the host)
+src/access.ts              "How to work with it": commands and opening in Terminal/IntelliJ
+public/                    UI: HTML, CSS, one ES module, no build step
 ```
 
-`npm run typecheck` prüft die Typen, `npm run build` baut nach `dist/` (für einen späteren `npx`-Start).
+`npm run typecheck` checks the types, `npm run build` builds into `dist/` (for a later `npx` start).
 
-## Sicherheit
+## Security
 
-- Bindet nur an `127.0.0.1` und prüft den Host-Header gegen DNS-Rebinding.
-- Das Token kommt per URL-Fragment (`#token=`) und landet so nie in Server-Logs. Danach liegt es in `sessionStorage`.
-- Content-Security-Policy ohne Inline-Skripte und Inline-Styles.
-- Ordnerauswahl und Klonziele nur im Home-Verzeichnis, keine versteckten Ordner als Klonziel.
-- Repo-Adressen nur als `https://` oder `git@…`, nichts wie `file://` oder `ext::`.
-- Befehle für Terminal und IDE entstehen nur aus dem Namen und Pfad, die sbx meldet, nie aus Eingaben im Browser.
+- Binds to `127.0.0.1` only and checks the Host header against DNS rebinding.
+- The token arrives in the URL fragment (`#token=`), so it never ends up in server logs. After that it lives in `sessionStorage`.
+- Content Security Policy without inline scripts or inline styles.
+- Folder selection and clone targets only inside your home directory, no hidden folders as clone targets.
+- Repository URLs only as `https://` or `git@…`, nothing like `file://` or `ext::`.
+- Commands for the terminal and the IDE are built only from the name and path that sbx reports, never from browser input.

@@ -1,11 +1,11 @@
 // Agent Sandbox UI – plain ES module, no build step.
 
 const AGENTS = {
-  "claude-code": { label: "Claude Code", blurb: "Anthropic, CLI-Agent" },
-  codex: { label: "Codex", blurb: "OpenAI, CLI-Agent" },
-  opencode: { label: "OpenCode", blurb: "Open Source, mehrere Modelle" },
+  "claude-code": { label: "Claude Code", blurb: "Anthropic, CLI agent" },
+  codex: { label: "Codex", blurb: "OpenAI, CLI agent" },
+  opencode: { label: "OpenCode", blurb: "Open source, many models" },
 };
-const STATUS = { running: "Läuft", stopped: "Gestoppt", starting: "Startet", stopping: "Stoppt", error: "Fehler" };
+const STATUS = { running: "Running", stopped: "Stopped", starting: "Starting", stopping: "Stopping", error: "Error" };
 
 // ---------- auth: token comes once via #token=…, then lives in sessionStorage ----------
 const tokenMatch = location.hash.match(/token=([\w-]+)/);
@@ -29,9 +29,9 @@ async function api(path, { method = "GET", body } = {}) {
   if (res.status === 401) {
     sessionStorage.removeItem("token");
     renderLogin();
-    throw new Error("Nicht angemeldet");
+    throw new Error("Not signed in");
   }
-  if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
   return data;
 }
 
@@ -56,22 +56,22 @@ async function attempt(fn, okMsg) {
 function since(iso) {
   if (!iso) return "–";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return "gerade eben";
-  if (m < 60) return `vor ${m} Min.`;
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
-  if (h < 24) return `vor ${h} Std.`;
+  if (h < 24) return `${h} h ago`;
   const d = Math.round(h / 24);
-  return d === 1 ? "gestern" : `vor ${d} Tagen`;
+  return d === 1 ? "yesterday" : `${d} days ago`;
 }
-const clock = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 // ---------- views ----------
 let pollTimer;
-/** Sandbox whose "So arbeitest du damit" panel is open. */
+/** Sandbox whose "How to work with it" panel is open. */
 let openGuide = null;
 const guideCache = new Map();
 
-const LAUNCH_LABEL = { agent: "Im Terminal öffnen", shell: "Im Terminal öffnen", ide: "In IntelliJ öffnen" };
+const LAUNCH_LABEL = { agent: "Open in Terminal", shell: "Open in Terminal", ide: "Open in IntelliJ" };
 
 async function renderGuide(id) {
   const box = document.getElementById(`guide-${id}`);
@@ -86,31 +86,31 @@ async function renderGuide(id) {
             <div class="step-text"><strong>${esc(st.title)}</strong><p>${esc(st.description)}</p></div>
             <div class="cmd">
               <code>${esc(st.command)}</code>
-              <button type="button" data-copy="${esc(st.command)}">Kopieren</button>
+              <button type="button" data-copy="${esc(st.command)}">Copy</button>
               ${st.launchable ? `<button type="button" class="primary" data-open="${esc(st.id)}">${LAUNCH_LABEL[st.id]}</button>` : ""}
             </div>
           </li>`).join("")}
       </ol>
       <div class="guide-secrets">
-        <strong>Secrets dieser Sandbox</strong>
-        ${g.secrets?.length ? `<span>${g.secrets.map((x) => `<span class="mono">${esc(x.name)}</span> <span class="muted">(${x.scope === "global" ? "global" : "nur hier"})</span>`).join(", ")}</span>` : `<span class="muted">keine</span>`}
-        <a class="button" href="#/secrets?scope=${encodeURIComponent(id)}">Secret nur für diese Sandbox anlegen</a>
+        <strong>Secrets of this sandbox</strong>
+        ${g.secrets?.length ? `<span>${g.secrets.map((x) => `<span class="mono">${esc(x.name)}</span> <span class="muted">(${x.scope === "global" ? "global" : "this sandbox only"})</span>`).join(", ")}</span>` : `<span class="muted">none</span>`}
+        <a class="button" href="#/secrets?scope=${encodeURIComponent(id)}">Add a secret for this sandbox only</a>
       </div>
       <ul class="notes">${g.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
     box.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(b.dataset.copy);
-        toast("Befehl kopiert");
+        toast("Command copied");
       } catch {
         // Fallback: select the command so ⌘C works.
         getSelection().selectAllChildren(b.previousElementSibling);
-        toast("Befehl markiert, mit ⌘C kopieren");
+        toast("Command selected, press ⌘C to copy");
       }
     }));
     box.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () =>
       attempt(async () => {
         const r = await api(`sandboxes/${encodeURIComponent(id)}/open`, { method: "POST", body: { step: b.dataset.open } });
-        toast(r.demo ? `Demo: würde „${r.command}“ öffnen` : "Geöffnet");
+        toast(r.demo ? `Demo: would open "${r.command}"` : "Opened");
       })));
   } catch (e) {
     box.innerHTML = `<div class="callout">${esc(e.message)}</div>`;
@@ -125,20 +125,20 @@ const views = {
     $view.innerHTML = `
       <div class="page-head">
         <div>
-          <h1>Sandboxen</h1>
-          <p class="lede">Jede Sandbox ist ein isolierter Arbeitsplatz für einen Agenten, mit genau einem freigegebenen Projektordner.</p>
+          <h1>Sandboxes</h1>
+          <p class="lede">Each sandbox is an isolated workspace for one agent, with exactly one shared project folder.</p>
         </div>
-        <a class="button primary" href="#/new">Neue Sandbox</a>
+        <a class="button primary" href="#/new">New sandbox</a>
       </div>
       <div class="stats">
-        <div class="panel stat"><b>${list.length}</b><span>Sandboxen</span></div>
-        <div class="panel stat"><b>${running}</b><span>laufen gerade</span></div>
-        <div class="panel stat"><b id="blocked-count">–</b><span>Zugriffe geblockt (letzte Stunde)</span></div>
+        <div class="panel stat"><b>${list.length}</b><span>sandboxes</span></div>
+        <div class="panel stat"><b>${running}</b><span>running now</span></div>
+        <div class="panel stat"><b id="blocked-count">–</b><span>requests blocked (last hour)</span></div>
       </div>
       <div class="panel">
         ${list.length ? `
         <table>
-          <thead><tr><th>Name</th><th>Agent</th><th>Status</th><th>Gestartet</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Agent</th><th>Status</th><th>Started</th><th></th></tr></thead>
           <tbody>
             ${list.map((s) => `
               <tr>
@@ -147,21 +147,21 @@ const views = {
                 <td><span class="pill ${esc(s.status)}">${STATUS[s.status] ?? esc(s.status)}</span></td>
                 <td class="muted">${s.status === "running" ? since(s.startedAt) : "–"}</td>
                 <td class="actions">
-                  <button class="${openGuide === s.id ? "primary" : ""}" data-guide="${esc(s.id)}" aria-expanded="${openGuide === s.id}">So arbeitest du damit</button>
+                  <button class="${openGuide === s.id ? "primary" : ""}" data-guide="${esc(s.id)}" aria-expanded="${openGuide === s.id}">How to work with it</button>
                   ${s.status === "stopped" || s.status === "error"
-                    ? `<button data-act="start" data-id="${esc(s.id)}">Starten</button><button class="ghost" data-act="remove" data-id="${esc(s.id)}" data-name="${esc(s.name)}" title="Entfernen">Entfernen</button>`
-                    : `<button data-act="stop" data-id="${esc(s.id)}" ${s.status !== "running" ? "disabled" : ""}>Stoppen</button>`}
+                    ? `<button data-act="start" data-id="${esc(s.id)}">Start</button><button class="ghost" data-act="remove" data-id="${esc(s.id)}" data-name="${esc(s.name)}" title="Remove">Remove</button>`
+                    : `<button data-act="stop" data-id="${esc(s.id)}" ${s.status !== "running" ? "disabled" : ""}>Stop</button>`}
                 </td>
               </tr>
-              ${openGuide === s.id ? `<tr class="guide-row"><td colspan="5"><div class="guide" id="guide-${esc(s.id)}"><div class="muted">Lade…</div></div></td></tr>` : ""}`).join("")}
+              ${openGuide === s.id ? `<tr class="guide-row"><td colspan="5"><div class="guide" id="guide-${esc(s.id)}"><div class="muted">Loading…</div></div></td></tr>` : ""}`).join("")}
           </tbody>
-        </table>` : `<div class="empty">Noch keine Sandbox. <a href="#/new">Jetzt eine anlegen</a>.</div>`}
+        </table>` : `<div class="empty">No sandboxes yet. <a href="#/new">Create one now</a>.</div>`}
       </div>`;
 
     $view.querySelectorAll("button[data-act]").forEach((b) =>
       b.addEventListener("click", () => {
         const { act, id, name } = b.dataset;
-        if (act === "remove" && !confirm(`Sandbox "${name}" entfernen? Der Projektordner bleibt erhalten.`)) return;
+        if (act === "remove" && !confirm(`Remove sandbox "${name}"? The project folder is kept.`)) return;
         attempt(async () => {
           if (act === "remove") await api(`sandboxes/${id}`, { method: "DELETE" });
           else await api(`sandboxes/${id}/${act}`, { method: "POST" });
@@ -193,8 +193,8 @@ const views = {
   async new() {
     const secrets = await api("secrets");
     $view.innerHTML = `
-      <h1>Neue Sandbox</h1>
-      <p class="lede">Der Agent sieht nur den gewählten Projektordner. Netzwerkzugriffe laufen über den Proxy und sind auf die erlaubten Domains beschränkt.</p>
+      <h1>New sandbox</h1>
+      <p class="lede">The agent only sees the project folder you choose. Network access goes through the proxy and is limited to the allowed domains.</p>
       <div class="panel"><div class="panel-body">
         <form class="grid" id="create">
           <label>Agent
@@ -204,42 +204,42 @@ const views = {
             </div>
           </label>
           <div class="field">
-            <span class="field-label">Projekt</span>
-            <div class="segmented" role="radiogroup" aria-label="Projektquelle">
-              <label><input type="radio" name="source" value="folder" checked><span>Lokaler Ordner</span></label>
+            <span class="field-label">Project</span>
+            <div class="segmented" role="radiogroup" aria-label="Project source">
+              <label><input type="radio" name="source" value="folder" checked><span>Local folder</span></label>
               <label><input type="radio" name="source" value="repo"><span>GitHub / GitLab</span></label>
             </div>
             <div id="src-folder" class="field">
-              <span class="hint">Wird in die Sandbox eingebunden. Alles andere auf deinem Mac bleibt unsichtbar.</span>
-              <div class="inline"><input type="text" name="projectPath" placeholder="~/projects/…" aria-label="Projektordner"><button type="button" id="browse">Durchsuchen</button></div>
+              <span class="hint">Mounted into the sandbox. Everything else on your Mac stays invisible.</span>
+              <div class="inline"><input type="text" name="projectPath" placeholder="~/projects/…" aria-label="Project folder"><button type="button" id="browse">Browse</button></div>
               <div id="picker"></div>
             </div>
             <div id="src-repo" class="field" hidden>
-              <span class="hint">Das Repo wird auf deinem Mac geklont und dann wie ein Ordner eingebunden. Deine Git-Zugangsdaten bleiben außerhalb der Sandbox.</span>
+              <span class="hint">The repository is cloned on your Mac and then mounted like a folder. Your Git credentials stay outside the sandbox.</span>
               <div class="inline">
-                <div class="segmented small" role="radiogroup" aria-label="Anbieter">
+                <div class="segmented small" role="radiogroup" aria-label="Provider">
                   <label><input type="radio" name="host" value="github" checked><span>GitHub</span></label>
                   <label><input type="radio" name="host" value="gitlab"><span>GitLab</span></label>
                 </div>
-                <input type="search" id="repo-q" placeholder="Repos durchsuchen" aria-label="Repos durchsuchen">
+                <input type="search" id="repo-q" placeholder="Search repositories" aria-label="Search repositories">
               </div>
               <div id="repo-status" class="hint"></div>
               <div id="repo-list" class="picker"></div>
-              <input type="text" name="repoUrl" placeholder="oder Adresse eingeben: https://… oder git@…" aria-label="Repo-Adresse">
-              <span class="field-label">Klonen nach</span>
-              <div class="inline"><input type="text" name="cloneDir" aria-label="Zielordner für den Klon"><button type="button" id="browse-clone">Durchsuchen</button></div>
+              <input type="text" name="repoUrl" placeholder="or enter a URL: https://… or git@…" aria-label="Repository URL">
+              <span class="field-label">Clone into</span>
+              <div class="inline"><input type="text" name="cloneDir" aria-label="Target folder for the clone"><button type="button" id="browse-clone">Browse</button></div>
               <div id="clone-picker"></div>
-              <div class="target">Wird ausgecheckt nach <span class="mono" id="clone-target">…</span></div>
+              <div class="target">Will be checked out to <span class="mono" id="clone-target">…</span></div>
             </div>
           </div>
-          <label>Name <span class="hint">Kleinbuchstaben, Ziffern und Bindestriche.</span>
-            <input type="text" name="name" placeholder="z. B. order-service" required pattern="[a-z0-9][a-z0-9\\-]{1,40}">
+          <label>Name <span class="hint">Lowercase letters, digits and hyphens.</span>
+            <input type="text" name="name" placeholder="e.g. order-service" required pattern="[a-z0-9][a-z0-9\\-]{1,40}">
           </label>
           <div class="field"><span class="field-label">Secrets</span>
-            <span class="hint">Die Sandbox bekommt automatisch alle globalen Secrets${secrets.some((x) => x.scope === "global") ? ": " + secrets.filter((x) => x.scope === "global").map((x) => `<span class="mono">${esc(x.name)}</span>`).join(", ") : ""}. Secrets nur für diese Sandbox legst du danach unter „So arbeitest du damit“ an.</span>
+            <span class="hint">The sandbox automatically gets all global secrets${secrets.some((x) => x.scope === "global") ? ": " + secrets.filter((x) => x.scope === "global").map((x) => `<span class="mono">${esc(x.name)}</span>`).join(", ") : ""}. Add secrets for this sandbox only afterwards under "How to work with it".</span>
           </div>
-          <span class="check"><input type="checkbox" name="startNow" checked> Direkt starten</span>
-          <div><button class="primary" type="submit" id="submit">Sandbox anlegen</button></div>
+          <span class="check"><input type="checkbox" name="startNow" checked> Start right away</span>
+          <div><button class="primary" type="submit" id="submit">Create sandbox</button></div>
         </form>
       </div></div>`;
 
@@ -259,7 +259,7 @@ const views = {
     form.querySelectorAll("[name=source]").forEach((r) => r.addEventListener("change", () => {
       document.getElementById("src-folder").hidden = source() !== "folder";
       document.getElementById("src-repo").hidden = source() !== "repo";
-      document.getElementById("submit").textContent = source() === "repo" ? "Klonen und Sandbox anlegen" : "Sandbox anlegen";
+      document.getElementById("submit").textContent = source() === "repo" ? "Clone and create sandbox" : "Create sandbox";
       if (source() === "repo") loadRepos();
     }));
 
@@ -273,15 +273,15 @@ const views = {
         providers ??= await api("repo-providers");
         const p = providers.find((x) => x.host === host);
         statusEl.textContent = p?.note ?? "";
-        if (!p?.connected) { listEl.innerHTML = `<div class="empty">Keine Liste verfügbar. Adresse unten eingeben.</div>`; return; }
-        listEl.innerHTML = `<div class="empty">Lade Repos…</div>`;
+        if (!p?.connected) { listEl.innerHTML = `<div class="empty">No list available. Enter a URL below.</div>`; return; }
+        listEl.innerHTML = `<div class="empty">Loading repositories…</div>`;
         const q = document.getElementById("repo-q").value;
         const repos = await api(`repos?host=${host}&q=${encodeURIComponent(q)}`);
         listEl.innerHTML = repos.map((r) => `
           <button type="button" class="row repo ${r.cloneUrl === form.repoUrl.value ? "selected" : ""}" data-url="${esc(r.cloneUrl)}">
-            <span><span class="name">${esc(r.fullName)}</span>${r.private ? ` <span class="pill">Privat</span>` : ""}<span class="sub">${esc(r.description ?? "")}</span></span>
+            <span><span class="name">${esc(r.fullName)}</span>${r.private ? ` <span class="pill">Private</span>` : ""}<span class="sub">${esc(r.description ?? "")}</span></span>
             <span class="muted">${since(r.updatedAt)}</span>
-          </button>`).join("") || `<div class="empty">Keine Treffer</div>`;
+          </button>`).join("") || `<div class="empty">No matches</div>`;
         listEl.querySelectorAll("[data-url]").forEach((b) => b.addEventListener("click", () => {
           form.repoUrl.value = b.dataset.url;
           form.repoUrl.dispatchEvent(new Event("input"));
@@ -312,8 +312,8 @@ const views = {
         // A folder that does not exist yet (e.g. the workspace dir) falls back to the home directory.
         const d = await api(`folders${path ? `?path=${encodeURIComponent(path)}` : ""}`).catch((e) => (path ? api("folders") : Promise.reject(e)));
         box.innerHTML = `<div class="picker">
-          <div class="picker-head"><span>${esc(d.path)}</span><span>${d.parent ? `<button type="button" data-go="${esc(d.parent)}">↑ Hoch</button>` : ""}<button type="button" class="primary" data-pick="${esc(d.path)}">Diesen Ordner wählen</button></span></div>
-          ${d.folders.map((f) => `<button type="button" class="row" data-go="${esc(d.path + "/" + f)}">${esc(f)}</button>`).join("") || `<div class="empty">Keine Unterordner</div>`}
+          <div class="picker-head"><span>${esc(d.path)}</span><span>${d.parent ? `<button type="button" data-go="${esc(d.parent)}">↑ Up</button>` : ""}<button type="button" class="primary" data-pick="${esc(d.path)}">Choose this folder</button></span></div>
+          ${d.folders.map((f) => `<button type="button" class="row" data-go="${esc(d.path + "/" + f)}">${esc(f)}</button>`).join("") || `<div class="empty">No subfolders</div>`}
         </div>`;
         box.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => openPicker(b.dataset.go, target, boxId)));
         box.querySelector("[data-pick]").addEventListener("click", (e) => {
@@ -331,19 +331,19 @@ const views = {
       attempt(async () => {
         let projectPath = fd.get("projectPath");
         if (source() === "repo") {
-          if (!fd.get("repoUrl")) throw new Error("Bitte ein Repo auswählen oder eine Adresse eingeben");
+          if (!fd.get("repoUrl")) throw new Error("Please choose a repository or enter a URL");
           btn.disabled = true;
-          btn.textContent = "Klone…";
+          btn.textContent = "Cloning…";
           try {
             const clone = await api("repos/clone", { method: "POST", body: { url: fd.get("repoUrl"), name: fd.get("name"), dir: fd.get("cloneDir") } });
             projectPath = clone.path;
-            if (clone.reused) toast(`${clone.path} gab es schon, wird wiederverwendet`);
+            if (clone.reused) toast(`${clone.path} already exists and will be reused`);
           } finally {
             btn.disabled = false;
-            btn.textContent = "Klonen und Sandbox anlegen";
+            btn.textContent = "Clone and create sandbox";
           }
         } else if (!projectPath) {
-          throw new Error("Bitte einen Projektordner wählen");
+          throw new Error("Please choose a project folder");
         }
         const created = await api("sandboxes", {
           method: "POST",
@@ -351,7 +351,7 @@ const views = {
         });
         openGuide = created.id;
         location.hash = "#/sandboxes";
-      }, "Sandbox angelegt");
+      }, "Sandbox created");
     });
   },
 
@@ -359,53 +359,53 @@ const views = {
     const [list, sandboxes] = await Promise.all([api("secrets"), api("sandboxes")]);
     const preset = new URLSearchParams(location.hash.split("?")[1] ?? "").get("scope") ?? "global";
     const nameOf = (sc) => sandboxes.find((x) => x.id === sc)?.name ?? sc;
-    const scopeLabel = (sc) => (sc === "global" ? `<span class="pill">Alle Sandboxen</span>` : `<span class="tag">nur ${esc(nameOf(sc))}</span>`);
+    const scopeLabel = (sc) => (sc === "global" ? `<span class="pill">All sandboxes</span>` : `<span class="tag">${esc(nameOf(sc))} only</span>`);
     $view.innerHTML = `
       <h1>Secrets</h1>
-      <p class="lede">API-Keys und Tokens verlassen nie deinen Mac. Die Sandbox sieht nur einen Platzhalter, der Proxy ersetzt ihn beim Aufruf der eingetragenen Hosts.</p>
+      <p class="lede">API keys and tokens never leave your Mac. The sandbox only sees a placeholder, which the proxy replaces when calling the configured hosts.</p>
       <div class="callout info">
-        <strong>Global oder pro Sandbox?</strong> Globale Secrets bekommt jede Sandbox, auch neue. Ein Secret nur für eine Sandbox
-        bekommt ausschließlich diese Sandbox. Das passt z. B. für ein Projekt-Token, das andere Agents nicht sehen sollen.
-        Eine Sandbox muss dafür schon existieren.
+        <strong>Global or per sandbox?</strong> Every sandbox gets the global secrets, new ones included. A secret for one sandbox
+        goes to that sandbox only. That suits, for example, a project token that other agents shouldn't see.
+        The sandbox must already exist.
       </div>
       <div class="panel">
         ${list.length ? `<table>
-          <thead><tr><th>Name</th><th>Gilt für</th><th>Wert</th><th>Nur an Hosts</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Applies to</th><th>Value</th><th>Only sent to hosts</th><th></th></tr></thead>
           <tbody>${list.map((s) => `
             <tr>
               <td class="mono name">${esc(s.name)}</td>
               <td>${scopeLabel(s.scope)}</td>
               <td class="mono muted">${esc(s.hint)}</td>
               <td class="mono">${esc(s.hosts.join(", ") || "–")}</td>
-              <td class="actions"><button class="ghost" data-del="${esc(s.name)}" data-scope="${esc(s.scope)}">Löschen</button></td>
+              <td class="actions"><button class="ghost" data-del="${esc(s.name)}" data-scope="${esc(s.scope)}">Delete</button></td>
             </tr>`).join("")}</tbody>
-        </table>` : `<div class="empty">Noch keine Secrets.</div>`}
+        </table>` : `<div class="empty">No secrets yet.</div>`}
       </div>
       <div class="panel"><div class="panel-body">
-        <h2>Secret hinzufügen oder ersetzen</h2>
+        <h2>Add or replace a secret</h2>
         <form class="grid" id="add">
-          <label>Gilt für
+          <label>Applies to
             <select name="scope">
-              <option value="global">Alle Sandboxen (global)</option>
-              ${sandboxes.map((sb) => `<option value="${esc(sb.id)}" ${sb.id === preset ? "selected" : ""}>Nur Sandbox ${esc(sb.name)}</option>`).join("")}
+              <option value="global">All sandboxes (global)</option>
+              ${sandboxes.map((sb) => `<option value="${esc(sb.id)}" ${sb.id === preset ? "selected" : ""}>Sandbox ${esc(sb.name)} only</option>`).join("")}
             </select>
           </label>
-          <label>Name <span class="hint">Umgebungsvariable wie NEXUS_TOKEN, oder ein bekannter Dienst wie anthropic, openai, github (dann ohne Hosts).</span>
+          <label>Name <span class="hint">An environment variable like NEXUS_TOKEN, or a known service like anthropic, openai, github (then without hosts).</span>
             <input type="text" name="name" placeholder="NEXUS_TOKEN" required autocomplete="off"></label>
-          <label>Wert <input type="password" name="value" required autocomplete="new-password"></label>
-          <label>Hosts <span class="hint">Komma-getrennt. Nur an diese Hosts setzt der Proxy den Wert ein.</span><input type="text" name="hosts" placeholder="nexus.intern.example"></label>
-          <div><button class="primary" type="submit">Speichern</button></div>
+          <label>Value <input type="password" name="value" required autocomplete="new-password"></label>
+          <label>Hosts <span class="hint">Comma-separated. The proxy injects the value only for these hosts.</span><input type="text" name="hosts" placeholder="nexus.intern.example"></label>
+          <div><button class="primary" type="submit">Save</button></div>
         </form>
       </div></div>`;
 
     $view.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
       const { del, scope } = b.dataset;
-      if (!confirm(`Secret ${del} (${scope === "global" ? "alle Sandboxen" : "nur " + nameOf(scope)}) löschen?`)) return;
+      if (!confirm(`Delete secret ${del} (${scope === "global" ? "all sandboxes" : nameOf(scope) + " only"})?`)) return;
       attempt(async () => {
         await api(`secrets/${encodeURIComponent(del)}?scope=${encodeURIComponent(scope)}`, { method: "DELETE" });
         guideCache.clear();
         await views.secrets();
-      }, "Secret gelöscht");
+      }, "Secret deleted");
     }));
     document.getElementById("add").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -414,39 +414,39 @@ const views = {
         await api(`secrets/${encodeURIComponent(fd.get("name"))}`, { method: "PUT", body: { value: fd.get("value"), hosts: fd.get("hosts"), scope: fd.get("scope") } });
         guideCache.clear();
         await views.secrets();
-      }, "Secret gespeichert");
+      }, "Secret saved");
     });
   },
 
   async domains() {
     const list = await api("domains");
     $view.innerHTML = `
-      <h1>Erlaubte Domains</h1>
-      <p class="lede">Alles, was hier nicht steht, blockt der Proxy. Die Standard-Domains braucht der jeweilige Agent zum Arbeiten.</p>
+      <h1>Allowed domains</h1>
+      <p class="lede">The proxy blocks everything not listed here. The default domains are what the agents need to work.</p>
       <div class="panel">
         <form class="toolbar" id="add">
-          <input type="text" name="domain" placeholder="example.com oder *.example.com" required class="grow2">
-          <input type="text" name="note" placeholder="Notiz (optional)" class="grow1">
-          <button class="primary" type="submit">Hinzufügen</button>
+          <input type="text" name="domain" placeholder="example.com or *.example.com" required class="grow2">
+          <input type="text" name="note" placeholder="Note (optional)" class="grow1">
+          <button class="primary" type="submit">Add</button>
         </form>
         <table>
-          <thead><tr><th>Domain</th><th>Notiz</th><th>Herkunft</th><th></th></tr></thead>
+          <thead><tr><th>Domain</th><th>Note</th><th>Source</th><th></th></tr></thead>
           <tbody>${list.map((d) => `
             <tr>
               <td class="mono name">${esc(d.domain)}</td>
               <td class="muted">${esc(d.note ?? "")}</td>
-              <td>${d.builtin ? `<span class="pill">Standard</span>` : `<span class="tag">Eigene</span>`}</td>
-              <td class="actions">${d.builtin ? "" : `<button class="ghost" data-del="${esc(d.domain)}">Entfernen</button>`}</td>
+              <td>${d.builtin ? `<span class="pill">Default</span>` : `<span class="tag">Custom</span>`}</td>
+              <td class="actions">${d.builtin ? "" : `<button class="ghost" data-del="${esc(d.domain)}">Remove</button>`}</td>
             </tr>`).join("")}</tbody>
         </table>
       </div>`;
 
     $view.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () =>
-      attempt(async () => { await api(`domains/${encodeURIComponent(b.dataset.del)}`, { method: "DELETE" }); await views.domains(); }, "Domain entfernt")));
+      attempt(async () => { await api(`domains/${encodeURIComponent(b.dataset.del)}`, { method: "DELETE" }); await views.domains(); }, "Domain removed")));
     document.getElementById("add").addEventListener("submit", (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      attempt(async () => { await api("domains", { method: "POST", body: { domain: fd.get("domain"), note: fd.get("note") } }); await views.domains(); }, "Domain freigegeben");
+      attempt(async () => { await api("domains", { method: "POST", body: { domain: fd.get("domain"), note: fd.get("note") } }); await views.domains(); }, "Domain allowed");
     });
   },
 
@@ -454,25 +454,25 @@ const views = {
     const onlyBlocked = sessionStorage.getItem("onlyBlocked") === "1";
     const events = await api(`network-log?limit=200${onlyBlocked ? "&blocked=1" : ""}`);
     $view.innerHTML = `
-      <h1>Netzwerk-Log</h1>
-      <p class="lede">Was die Agents nach draußen versucht haben. Ein geblockter Zugriff lässt sich mit einem Klick freigeben.</p>
+      <h1>Network log</h1>
+      <p class="lede">What the agents tried to reach outside. You can allow a blocked request with one click.</p>
       <div class="panel">
         <div class="toolbar">
-          <label class="check"><input type="checkbox" id="only-blocked" ${onlyBlocked ? "checked" : ""}> Nur geblockte</label>
-          <span class="muted push">${events.length} Einträge</span>
-          <button id="refresh">Aktualisieren</button>
+          <label class="check"><input type="checkbox" id="only-blocked" ${onlyBlocked ? "checked" : ""}> Blocked only</label>
+          <span class="muted push">${events.length} entries</span>
+          <button id="refresh">Refresh</button>
         </div>
         ${events.length ? `<table>
-          <thead><tr><th>Zeit</th><th>Sandbox</th><th>Ziel</th><th>Ergebnis</th><th></th></tr></thead>
+          <thead><tr><th>Time</th><th>Sandbox</th><th>Target</th><th>Result</th><th></th></tr></thead>
           <tbody>${events.map((e) => `
             <tr>
               <td class="mono muted">${clock(e.time)}</td>
               <td>${esc(e.sandboxName)}</td>
               <td><span class="mono"><span class="muted">${esc(e.method)}</span> ${esc(e.host)}</span><span class="sub mono">${esc(e.path)}</span></td>
-              <td><span class="pill ${esc(e.action)}">${e.action === "blocked" ? "Geblockt" : "Erlaubt"}</span>${e.reason ? `<span class="sub">${esc(e.reason)}</span>` : ""}</td>
-              <td class="actions">${e.action === "blocked" && !/^\d/.test(e.host) ? `<button data-allow="${esc(e.host)}">Freigeben</button>` : ""}</td>
+              <td><span class="pill ${esc(e.action)}">${e.action === "blocked" ? "Blocked" : "Allowed"}</span>${e.reason ? `<span class="sub">${esc(e.reason)}</span>` : ""}</td>
+              <td class="actions">${e.action === "blocked" && !/^\d/.test(e.host) ? `<button data-allow="${esc(e.host)}">Allow</button>` : ""}</td>
             </tr>`).join("")}</tbody>
-        </table>` : `<div class="empty">Keine Einträge.</div>`}
+        </table>` : `<div class="empty">No entries.</div>`}
       </div>`;
 
     document.getElementById("only-blocked").addEventListener("change", (e) => {
@@ -481,8 +481,8 @@ const views = {
     });
     document.getElementById("refresh").addEventListener("click", () => views.network());
     $view.querySelectorAll("[data-allow]").forEach((b) => b.addEventListener("click", () => {
-      if (!confirm(`${b.dataset.allow} für alle Sandboxen freigeben?`)) return;
-      attempt(() => api("domains", { method: "POST", body: { domain: b.dataset.allow, note: "aus Netzwerk-Log freigegeben" } }), `${b.dataset.allow} freigegeben`);
+      if (!confirm(`Allow ${b.dataset.allow} for all sandboxes?`)) return;
+      attempt(() => api("domains", { method: "POST", body: { domain: b.dataset.allow, note: "allowed from the network log" } }), `${b.dataset.allow} allowed`);
     }));
   },
 
@@ -490,56 +490,56 @@ const views = {
     const m = await api("mcp");
     const managed = m.managedBy;
     $view.innerHTML = `
-      <h1>IntelliJ-MCP</h1>
-      <p class="lede">Gibt Agents in der Sandbox Zugriff auf deine IDE: Suche, Inspections, Refactorings. Werkzeuge, die Code direkt auf deinem Mac ausführen, sind gesperrt, sonst wäre die Sandbox umgehbar.</p>
+      <h1>IntelliJ MCP</h1>
+      <p class="lede">Gives agents in the sandbox access to your IDE: search, inspections, refactorings. Tools that run code directly on your Mac are blocked, because they would bypass the sandbox.</p>
       ${m.unfilteredRegistered ? `
         <div class="callout">
-          <strong>Ungefilterter IDE-Zugang „idea“ ist noch registriert.</strong> Darüber kämen Agents an Terminal und Run-Konfigurationen.
-          Neue Sandboxen bekommen ihn nicht, trotzdem besser entfernen. sbx kann ihn außerdem nicht zusammen mit „idea-safe“ laden.
-          <div class="callout-actions"><button id="rm-unfiltered" class="danger">„idea“ entfernen</button></div>
+          <strong>The unfiltered IDE access "idea" is still registered.</strong> Through it, agents could reach the terminal and run configurations.
+          New sandboxes don't get it, but it is still better to remove it. sbx also cannot load it together with "idea-safe".
+          <div class="callout-actions"><button id="rm-unfiltered" class="danger">Remove "idea"</button></div>
         </div>` : ""}
       ${managed ? `
-        <div class="callout info"><strong>Verwaltet vom ${esc(managed.name)}.</strong> ${esc(managed.note)}
-          ${m.enabled ? `<span class="sub">Neue Sandboxen bekommen den gefilterten Zugang „idea-safe“ automatisch. Für eine schon laufende Sandbox: <span class="mono">sbx mcp load idea-safe --sandbox &lt;name&gt;</span></span>` : ""}
+        <div class="callout info"><strong>Managed by the ${esc(managed.name)}.</strong> ${esc(managed.note)}
+          ${m.enabled ? `<span class="sub">New sandboxes get the filtered access "idea-safe" automatically. For a sandbox that is already running: <span class="mono">sbx mcp load idea-safe --sandbox &lt;name&gt;</span></span>` : ""}
         </div>` : ""}
       <div class="panel"><div class="group">
         <div class="group-main">
-          <strong>${managed ? `Gefilterter IDE-Zugang ${m.enabled ? "eingerichtet" : "nicht eingerichtet"}` : "IDE-Integration aktiv"}</strong>
-          <p>${managed ? "Das Plugin prüft jeden Aufruf und beschränkt ihn auf den Projektordner der aufrufenden Sandbox." : "Der Proxy reicht MCP-Aufrufe an IntelliJ weiter und filtert dabei die gesperrten Werkzeuge."}</p>
+          <strong>${managed ? `Filtered IDE access ${m.enabled ? "set up" : "not set up"}` : "IDE integration active"}</strong>
+          <p>${managed ? "The plugin checks every call and limits it to the calling sandbox's project folder." : "The proxy forwards MCP calls to IntelliJ and filters out the blocked tools."}</p>
           ${managed
             ? `<span class="mono muted">${esc(m.ideEndpoint)}</span>`
-            : `<div class="inline narrow"><input type="url" id="endpoint" value="${esc(m.ideEndpoint)}"><button id="save-endpoint">Speichern</button></div>`}
+            : `<div class="inline narrow"><input type="url" id="endpoint" value="${esc(m.ideEndpoint)}"><button id="save-endpoint">Save</button></div>`}
         </div>
-        ${managed ? `<span class="pill ${m.enabled ? "running" : ""}">${m.enabled ? "Aktiv" : "Aus"}</span>` : `<label class="toggle"><input type="checkbox" id="enabled" ${m.enabled ? "checked" : ""}><span></span></label>`}
+        ${managed ? `<span class="pill ${m.enabled ? "running" : ""}">${m.enabled ? "Active" : "Off"}</span>` : `<label class="toggle"><input type="checkbox" id="enabled" ${m.enabled ? "checked" : ""}><span></span></label>`}
       </div></div>
       <div class="panel ${m.enabled || managed ? "" : "is-disabled"}">
         ${m.groups.map((g) => `
           <div class="group">
             <div class="group-main">
-              <strong>${esc(g.label)}</strong>${g.risky ? `<span class="risk">Umgeht die Sandbox</span>` : ""}
+              <strong>${esc(g.label)}</strong>${g.risky ? `<span class="risk">Bypasses the sandbox</span>` : ""}
               <p>${esc(g.description)}</p>
               <div class="tools">${g.tools.map((t) => `<code>${esc(t)}</code>`).join("")}</div>
             </div>
             ${managed
-              ? `<span class="pill ${g.allowed ? "allowed" : "blocked"}">${g.allowed ? "Erlaubt" : "Gesperrt"}</span>`
-              : `<label class="toggle" title="${g.allowed ? "Erlaubt" : "Gesperrt"}"><input type="checkbox" data-group="${esc(g.id)}" data-risky="${g.risky}" ${g.allowed ? "checked" : ""}><span></span></label>`}
+              ? `<span class="pill ${g.allowed ? "allowed" : "blocked"}">${g.allowed ? "Allowed" : "Blocked"}</span>`
+              : `<label class="toggle" title="${g.allowed ? "Allowed" : "Blocked"}"><input type="checkbox" data-group="${esc(g.id)}" data-risky="${g.risky}" ${g.allowed ? "checked" : ""}><span></span></label>`}
           </div>`).join("")}
       </div>`;
 
     document.getElementById("rm-unfiltered")?.addEventListener("click", () => {
-      if (!confirm("Den ungefilterten IDE-Zugang „idea“ aus sbx entfernen? Sandboxen, die ihn schon geladen haben, verlieren ihn.")) return;
-      attempt(async () => { await api("mcp", { method: "PUT", body: { removeUnfiltered: true } }); await views.mcp(); }, "„idea“ entfernt");
+      if (!confirm("Remove the unfiltered IDE access \"idea\" from sbx? Sandboxes that already loaded it will lose it.")) return;
+      attempt(async () => { await api("mcp", { method: "PUT", body: { removeUnfiltered: true } }); await views.mcp(); }, "\"idea\" removed");
     });
     document.getElementById("enabled")?.addEventListener("change", (e) =>
       attempt(async () => { await api("mcp", { method: "PUT", body: { enabled: e.target.checked } }); await views.mcp(); }));
     document.getElementById("save-endpoint")?.addEventListener("click", () =>
-      attempt(() => api("mcp", { method: "PUT", body: { ideEndpoint: document.getElementById("endpoint").value } }), "Adresse gespeichert"));
+      attempt(() => api("mcp", { method: "PUT", body: { ideEndpoint: document.getElementById("endpoint").value } }), "Address saved"));
     $view.querySelectorAll("[data-group]").forEach((cb) => cb.addEventListener("change", () => {
-      if (cb.checked && cb.dataset.risky === "true" && !confirm("Dieses Werkzeug führt Code außerhalb der Sandbox aus. Der Agent könnte damit an deine Secrets und Dateien kommen. Trotzdem erlauben?")) {
+      if (cb.checked && cb.dataset.risky === "true" && !confirm("This tool runs code outside the sandbox. The agent could use it to reach your secrets and files. Allow it anyway?")) {
         cb.checked = false;
         return;
       }
-      attempt(() => api("mcp", { method: "PUT", body: { groups: [{ id: cb.dataset.group, allowed: cb.checked }] } }), cb.checked ? "Erlaubt" : "Gesperrt");
+      attempt(() => api("mcp", { method: "PUT", body: { groups: [{ id: cb.dataset.group, allowed: cb.checked }] } }), cb.checked ? "Allowed" : "Blocked");
     }));
   },
 };
@@ -548,9 +548,9 @@ const views = {
 function renderLogin() {
   $view.innerHTML = `
     <div class="login panel"><div class="panel-body">
-      <h1>Anmeldung nötig</h1>
-      <p class="lede">Öffne die Adresse, die beim Start im Terminal angezeigt wurde. Sie enthält dein Zugriffs-Token.</p>
-      <form class="inline" id="login"><input type="password" name="token" placeholder="Token einfügen" required><button class="primary">Anmelden</button></form>
+      <h1>Sign-in required</h1>
+      <p class="lede">Open the URL that was shown in the terminal at startup. It contains your access token.</p>
+      <form class="inline" id="login"><input type="password" name="token" placeholder="Paste token" required><button class="primary">Sign in</button></form>
     </div></div>`;
   document.getElementById("login").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -567,7 +567,7 @@ async function route() {
   try {
     await view();
   } catch (e) {
-    if (e.message !== "Nicht angemeldet") $view.innerHTML = `<div class="callout">${esc(e.message)}</div>`;
+    if (e.message !== "Not signed in") $view.innerHTML = `<div class="callout">${esc(e.message)}</div>`;
   }
 }
 

@@ -54,12 +54,12 @@ const DEFAULT_IDE_ENDPOINT = "http://127.0.0.1:64480/mcp";
 
 /** Labels for the default rule sets sbx ships with its "balanced" preset. */
 const RULE_LABELS: Record<string, string> = {
-  "default-ai-services": "sbx-Standard: KI-Dienste",
-  "default-package-managers": "sbx-Standard: Paketmanager",
-  "default-code-and-containers": "sbx-Standard: Code & Container",
-  "default-cloud-infrastructure": "sbx-Standard: Cloud",
-  "default-os-packages": "sbx-Standard: OS-Pakete",
-  "default-cert-validation": "sbx-Standard: Zertifikatsprüfung",
+  "default-ai-services": "sbx default: AI services",
+  "default-package-managers": "sbx default: package managers",
+  "default-code-and-containers": "sbx default: code & containers",
+  "default-cloud-infrastructure": "sbx default: cloud",
+  "default-os-packages": "sbx default: OS packages",
+  "default-cert-validation": "sbx default: certificate validation",
 };
 
 interface RunOptions {
@@ -87,7 +87,7 @@ export class SbxBackend implements SandboxBackend {
         (err, stdout, stderr) => {
           if (!err) return resolvePromise(stdout);
           if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-            return reject(new UserError("sbx ist nicht installiert (brew install --cask docker/tap/sbx)", 503));
+            return reject(new UserError("sbx is not installed (brew install --cask docker/tap/sbx)", 503));
           }
           reject(new UserError(cliError(stderr || stdout || err.message), 502));
         },
@@ -102,7 +102,7 @@ export class SbxBackend implements SandboxBackend {
     try {
       return JSON.parse(out) as T;
     } catch {
-      throw new UserError(`sbx lieferte kein gültiges JSON für "${args.join(" ")}"`, 502);
+      throw new UserError(`sbx returned invalid JSON for "${args.join(" ")}"`, 502);
     }
   }
 
@@ -133,18 +133,18 @@ export class SbxBackend implements SandboxBackend {
 
   private async getSandbox(name: string): Promise<Sandbox> {
     const s = (await this.listSandboxes()).find((x) => x.id === name);
-    if (!s) throw new UserError(`Sandbox ${name} nicht gefunden`, 404);
+    if (!s) throw new UserError(`Sandbox ${name} not found`, 404);
     return s;
   }
 
   async createSandbox(input: CreateSandboxInput): Promise<Sandbox> {
     const name = checkName(input.name);
     const agent = AGENTS[input.agent];
-    if (!agent) throw new UserError(`Unbekannter Agent "${input.agent}"`);
+    if (!agent) throw new UserError(`Unknown agent "${input.agent}"`);
     const projectPath = await checkProjectPath(input.projectPath);
 
     if ((await this.listSandboxes()).some((s) => s.id === name)) {
-      throw new UserError(`Eine Sandbox namens "${name}" gibt es schon`, 409);
+      throw new UserError(`A sandbox named "${name}" already exists`, 409);
     }
 
     // The MCP set is fixed at creation: attach IntelliJ only if it is registered.
@@ -200,7 +200,7 @@ export class SbxBackend implements SandboxBackend {
 
   async setSecret(name: string, value: string, hosts: string[], scope = "global"): Promise<SecretInfo> {
     name = name.trim();
-    if (value.length < 8) throw new UserError("Der Wert muss mindestens 8 Zeichen lang sein");
+    if (value.length < 8) throw new UserError("The value must be at least 8 characters long");
     const service = name.toLowerCase();
     const scopeArgs = await this.scopeArgs(scope);
     const isService = Boolean(BUILTIN_SERVICES[service]) && hosts.length === 0;
@@ -209,10 +209,10 @@ export class SbxBackend implements SandboxBackend {
       await this.run(["secret", "set", service, ...scopeArgs, "--force"], { stdin: value });
     } else {
       if (!/^[A-Z_][A-Z0-9_]{0,63}$/.test(name)) {
-        throw new UserError("Name: Umgebungsvariable in Großbuchstaben, z. B. NEXUS_TOKEN (oder ein sbx-Dienst wie github ohne Hosts)");
+        throw new UserError("Name: an uppercase environment variable, e.g. NEXUS_TOKEN (or an sbx service like github, without hosts)");
       }
       const cleanHosts = hosts.map((h) => h.trim()).filter(Boolean);
-      if (cleanHosts.length === 0) throw new UserError("Bitte mindestens einen Host angeben, an den das Secret gehen darf");
+      if (cleanHosts.length === 0) throw new UserError("Please enter at least one host the secret may be sent to");
       for (const h of cleanHosts) checkHostPattern(h);
       // set-custom has no update by name: drop an older secret with the same env in this scope first.
       const old = await this.findCustom(name, scope);
@@ -223,7 +223,7 @@ export class SbxBackend implements SandboxBackend {
     }
     const wanted = isService ? service : name;
     const found = (await this.listSecrets()).find((s) => s.name === wanted && s.scope === scope);
-    if (!found) throw new UserError("Secret wurde gespeichert, taucht aber nicht in sbx secret ls auf", 502);
+    if (!found) throw new UserError("The secret was saved but does not show up in sbx secret ls", 502);
     return found;
   }
 
@@ -240,7 +240,7 @@ export class SbxBackend implements SandboxBackend {
       return;
     }
     const custom = await this.findCustom(name, scope);
-    if (!custom) throw new UserError(`Secret ${name} nicht gefunden`, 404);
+    if (!custom) throw new UserError(`Secret ${name} not found`, 404);
     await this.run(["secret", "rm", "--placeholder", custom.placeholder, ...scopeArgs, "--force"]);
   }
 
@@ -265,7 +265,7 @@ export class SbxBackend implements SandboxBackend {
   async addDomain(domain: string, note?: string): Promise<AllowedDomain> {
     domain = domain.trim().toLowerCase();
     checkHostPattern(domain);
-    if (domain === "**" || domain === "*") throw new UserError("Alles freigeben geht bewusst nicht über die Oberfläche");
+    if (domain === "**" || domain === "*") throw new UserError("Allowing everything is deliberately not possible from the UI");
     await this.run(["policy", "allow", "network", domain]);
     if (note) this.domainNotes.set(domain, note);
     return { domain, note, builtin: false };
@@ -279,7 +279,7 @@ export class SbxBackend implements SandboxBackend {
     );
     if (!own) {
       const isDefault = rules.some((r) => r.resources?.includes(domain));
-      throw new UserError(isDefault ? `${domain} gehört zu einer sbx-Standardregel und lässt sich hier nicht entfernen` : `${domain} ist nicht freigegeben`, isDefault ? 400 : 404);
+      throw new UserError(isDefault ? `${domain} belongs to an sbx default rule and cannot be removed here` : `${domain} is not allowed`, isDefault ? 400 : 404);
     }
     await this.run(["policy", "rm", "network", "--id", own.id, "--force"]);
     this.domainNotes.delete(domain);
@@ -329,10 +329,10 @@ export class SbxBackend implements SandboxBackend {
       ideEndpoint,
       groups: pluginPolicy(),
       managedBy: {
-        name: "IntelliJ-Plugin „Agent Sandbox“",
+        name: "IntelliJ plugin \"Agent Sandbox\"",
         note: enabled
-          ? "Der gefilterte Zugang idea-safe ist registriert. Die Freigaben legt das Plugin fest."
-          : "Noch nicht eingerichtet: Im IntelliJ-Tool-Fenster „Agent Sandbox“ auf „IDE-Zugriff in sbx registrieren“ klicken.",
+          ? "The filtered access idea-safe is registered. The plugin decides which tools are allowed."
+          : "Not set up yet: register the IDE access with sbx in the IntelliJ tool window \"Agent Sandbox\".",
       },
       unfilteredRegistered: servers.includes(UNFILTERED_MCP_NAME),
     };
@@ -346,7 +346,7 @@ export class SbxBackend implements SandboxBackend {
       return this.getMcpSettings();
     }
     throw new UserError(
-      "Der IDE-Zugriff wird im IntelliJ-Plugin eingerichtet (Tool-Fenster „Agent Sandbox“ › „IDE-Zugriff in sbx registrieren“). Dort liegen auch Token und Freigaben.",
+      "IDE access is set up in the IntelliJ plugin (tool window \"Agent Sandbox\"), which also holds the token and the allowlist.",
       400,
     );
   }
@@ -358,14 +358,14 @@ function pluginPolicy(): McpToolGroup[] {
     id, label, description, tools, allowed, risky,
   });
   return [
-    g("navigation", "Suche & Navigation", "Symbole, Dateien und Text finden, Symbolinfo, Aufrufanalyse.", ["search_symbol", "search_text", "search_regex", "search_file", "get_symbol_info", "analyze_calls"], true),
-    g("inspections", "Probleme & Lint", "Fehler und Warnungen der IDE lesen.", ["get_file_problems", "lint_files"], true),
-    g("refactoring", "Refactorings", "Umbenennen, Imports optimieren, Formatieren.", ["rename_refactoring", "optimize_imports", "reformat_file"], true),
-    g("read", "Dateien lesen & Projektinfo", "Dateien lesen, Module, Abhängigkeiten, Git-Status.", ["read_file", "get_project_modules", "get_project_dependencies", "git_status"], true),
-    g("build", "Build & Coverage", "Läuft mit deinen Rechten auf dem Mac.", ["build_project", "coverage_run_configuration"], false, true),
-    g("terminal", "Terminal", "Führt Befehle direkt auf deinem Mac aus, außerhalb der Sandbox.", ["execute_terminal_command"], false, true),
-    g("run-configs", "Run-Konfigurationen & Debugger", "Startet Programme auf deinem Mac mit deinen Rechten.", ["execute_run_configuration", "xdebug_start_debugger_session"], false, true),
-    g("database", "Datenbanken & inspection.kts", "Nutzt gespeicherte DB-Zugänge bzw. führt Skripte in der IDE aus.", ["execute_sql_query", "run_inspection_kts"], false, true),
+    g("navigation", "Search & navigation", "Find symbols, files and text, symbol info, call analysis.", ["search_symbol", "search_text", "search_regex", "search_file", "get_symbol_info", "analyze_calls"], true),
+    g("inspections", "Problems & lint", "Read the IDE's errors and warnings.", ["get_file_problems", "lint_files"], true),
+    g("refactoring", "Refactorings", "Rename, optimize imports, reformat.", ["rename_refactoring", "optimize_imports", "reformat_file"], true),
+    g("read", "Read files & project info", "Read files, modules, dependencies, Git status.", ["read_file", "get_project_modules", "get_project_dependencies", "git_status"], true),
+    g("build", "Build & Coverage", "Runs on your Mac with your permissions.", ["build_project", "coverage_run_configuration"], false, true),
+    g("terminal", "Terminal", "Runs commands directly on your Mac, outside the sandbox.", ["execute_terminal_command"], false, true),
+    g("run-configs", "Run configurations & debugger", "Starts programs on your Mac with your permissions.", ["execute_run_configuration", "xdebug_start_debugger_session"], false, true),
+    g("database", "Databases & inspection.kts", "Uses stored database credentials or runs scripts in the IDE.", ["execute_sql_query", "run_inspection_kts"], false, true),
   ];
 }
 
@@ -422,7 +422,7 @@ function toSandbox(row: SbxListRow): Sandbox {
     status,
     createdAt: row.created_at,
     startedAt: status === "running" ? row.last_used_at : undefined,
-    detail: AGENT_BY_SBX[row.agent] ? (status === "error" ? `sbx-Status: ${row.status}` : undefined) : `Agent in sbx: ${row.agent}`,
+    detail: AGENT_BY_SBX[row.agent] ? (status === "error" ? `sbx status: ${row.status}` : undefined) : `Agent in sbx: ${row.agent}`,
   };
 }
 
@@ -430,35 +430,35 @@ function cliError(text: string): string {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   const err = lines.find((l) => l.startsWith("error:"))?.replace(/^error:\s*/, "");
   const hint = lines.find((l) => l.startsWith("try:"))?.replace(/^try:\s*/, "");
-  const msg = err ?? lines.at(-1) ?? "sbx-Aufruf fehlgeschlagen";
+  const msg = err ?? lines.at(-1) ?? "sbx call failed";
   return hint ? `${msg} (Tipp: ${hint})` : msg;
 }
 
 function checkName(name: string): string {
   name = (name ?? "").trim();
   if (!/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(name) || name === "default") {
-    throw new UserError("Name: nur Kleinbuchstaben, Ziffern und Bindestriche (2 bis 63 Zeichen)");
+    throw new UserError("Name: lowercase letters, digits and hyphens only (2 to 63 characters)");
   }
   return name;
 }
 
 function checkHostPattern(host: string) {
   if (!/^(\*\*?\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/i.test(host)) {
-    throw new UserError(`Ungültiger Host "${host}" (erlaubt z. B. api.example.com, *.example.com, host:8443)`);
+    throw new UserError(`Invalid host "${host}" (allowed e.g. api.example.com, *.example.com, host:8443)`);
   }
 }
 
 /** Only real project folders: inside the home directory, never the home directory itself. */
 async function checkProjectPath(input: string): Promise<string> {
-  if (!input) throw new UserError("Bitte einen Projektordner wählen");
+  if (!input) throw new UserError("Please choose a project folder");
   const home = homedir();
   const expanded = input === "~" ? home : input.startsWith("~/") ? resolve(home, input.slice(2)) : input;
-  if (!isAbsolute(expanded)) throw new UserError("Projektordner muss ein absoluter Pfad sein");
+  if (!isAbsolute(expanded)) throw new UserError("The project folder must be an absolute path");
   const path = resolve(expanded);
   if (path === home || !path.startsWith(home + "/")) {
-    throw new UserError("Nur Projektordner unterhalb des Home-Verzeichnisses, nicht das Home-Verzeichnis selbst");
+    throw new UserError("Only project folders below your home directory, not the home directory itself");
   }
   const st = await stat(path).catch(() => null);
-  if (!st?.isDirectory()) throw new UserError(`Ordner ${path} gibt es nicht`);
+  if (!st?.isDirectory()) throw new UserError(`Folder ${path} does not exist`);
   return path;
 }

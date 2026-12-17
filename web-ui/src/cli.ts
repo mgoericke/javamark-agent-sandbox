@@ -20,11 +20,11 @@ const { values } = parseArgs({
 });
 
 if (values.help) {
-  console.log(`agent-sandbox-ui – lokale Web-Oberfläche für Agent-Sandboxen
+  console.log(`agent-sandbox-ui – local web UI for agent sandboxes
 
-  --port, -p     Port auf 127.0.0.1 (Standard 7420)
-  --backend, -b  mock | sbx | agentbox (Standard mock)
-  --no-open      Browser nicht automatisch öffnen
+  --port, -p     port on 127.0.0.1 (default 7420)
+  --backend, -b  mock | sbx | agentbox (default mock)
+  --no-open      don't open the browser automatically
 `);
   process.exit(0);
 }
@@ -36,7 +36,7 @@ const backends: Record<string, () => SandboxBackend> = {
 };
 const make = backends[values.backend!];
 if (!make) {
-  console.error(`Unbekanntes Backend "${values.backend}". Erlaubt: ${Object.keys(backends).join(", ")}`);
+  console.error(`Unknown backend "${values.backend}". Allowed: ${Object.keys(backends).join(", ")}`);
   process.exit(1);
 }
 
@@ -48,7 +48,7 @@ const backend = make();
 try {
   await startServer({ backend, token, port });
 } catch (err: any) {
-  console.error(err?.code === "EADDRINUSE" ? `Port ${port} ist belegt. Anderen Port mit --port wählen.` : err);
+  console.error(err?.code === "EADDRINUSE" ? `Port ${port} is in use. Choose another port with --port.` : err);
   process.exit(1);
 }
 
@@ -65,11 +65,11 @@ try {
   process.on("exit", cleanup);
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => process.exit(0));
 } catch (err) {
-  console.error(`Hinweis: ${stateFile} konnte nicht geschrieben werden`, err);
+  console.error(`Note: could not write ${stateFile}`, err);
 }
 
 const info = await backend.info();
-console.log(`\n  Agent Sandbox UI läuft (Backend: ${info.label})\n\n  ${url}\n\n  Nur auf diesem Rechner erreichbar. Beenden mit Strg+C.\n`);
+console.log(`\n  Agent Sandbox UI is running (backend: ${info.label})\n\n  ${url}\n\n  Reachable from this machine only. Press Ctrl+C to quit.\n`);
 
 if (!values["no-open"]) {
   const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
