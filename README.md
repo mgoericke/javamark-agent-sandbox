@@ -7,7 +7,7 @@
 ![Windows](https://img.shields.io/badge/Windows-untested-lightgrey?logo=windows)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
 
-**Configure and start sandboxes for AI coding agents with a few clicks, from IntelliJ or from your browser.**
+**Isolated, yet connected to your IDE: run AI coding agents in their own microVM, with safe, filtered access to IntelliJ.**
 
 Claude Code, Codex and OpenCode each run in their own microVM. They see only the project folder you share,
 reach only the domains you allow, and never get to see your API keys. They still stay connected to your IDE:
@@ -15,8 +15,8 @@ through a filtered MCP endpoint they can search, read inspections and refactor i
 open a terminal or start a run configuration on your host.
 
 [Docker Sandboxes (`sbx`)](https://docs.docker.com/ai/sandboxes/) does the isolation. This project makes it
-comfortable: instead of a dozen CLI commands for sandboxes, secrets, domains and MCP, you get two UIs that do the
-same job. Pick the **IntelliJ plugin** if you work in IntelliJ, or the **web UI** for any other editor.
+comfortable: instead of a dozen CLI commands for sandboxes, secrets, domains and MCP, you get an **IntelliJ plugin**
+that sets everything up with a few clicks. Not using IntelliJ? The **web UI** does the same job from your browser.
 
 <p align="center">
   <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ plugin: Agent Sandbox tool window with a running and a stopped sandbox" width="80%">
