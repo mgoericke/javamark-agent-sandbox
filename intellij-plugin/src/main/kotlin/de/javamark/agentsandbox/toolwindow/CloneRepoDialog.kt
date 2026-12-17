@@ -17,6 +17,7 @@ import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.COLUMNS_LARGE
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
+import de.javamark.agentsandbox.msg
 import de.javamark.agentsandbox.sbx.Repo
 import de.javamark.agentsandbox.sbx.Repos
 import javax.swing.JComponent
@@ -32,7 +33,7 @@ class CloneRepoDialog(private val project: Project?) : DialogWrapper(project) {
     private val search = SearchTextField(false)
     private val listModel = CollectionListModel<Repo>()
     private val list = JBList(listModel)
-    private val providerNote = JLabel("Lade Repos …")
+    private val providerNote = JLabel(msg("clone.loading"))
     private var all: List<Repo> = emptyList()
     private var targetTouched = false
     private var settingTarget = false
@@ -41,12 +42,12 @@ class CloneRepoDialog(private val project: Project?) : DialogWrapper(project) {
     val targetPath get() = target.text.trim()
 
     init {
-        title = "Repo klonen und als Projekt öffnen"
-        setOKButtonText("Klonen")
+        title = msg("clone.title")
+        setOKButtonText(msg("clone.ok"))
         list.cellRenderer = object : ColoredListCellRenderer<Repo>() {
             override fun customizeCellRenderer(l: JList<out Repo>, r: Repo, index: Int, selected: Boolean, focus: Boolean) {
                 append(r.fullName)
-                append("  ${r.host}${if (r.private) ", privat" else ""}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                append("  ${r.host}${if (r.private) msg("clone.private") else ""}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
                 r.description?.let { append("  $it", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES) }
             }
         }
@@ -59,7 +60,7 @@ class CloneRepoDialog(private val project: Project?) : DialogWrapper(project) {
                 if (!targetTouched && url.text.isNotBlank()) setTarget(Repos.defaultParent.resolve(Repos.folderName(url.text)).toString())
             }
         })
-        target.addBrowseFolderListener(project, FileChooserDescriptorFactory.createSingleFolderDescriptor().withTitle("Zielordner"))
+        target.addBrowseFolderListener(project, FileChooserDescriptorFactory.createSingleFolderDescriptor().withTitle(msg("clone.targetTitle")))
         target.textField.document.addDocumentListener(object : DocumentAdapter() {
             override fun textChanged(e: DocumentEvent) { if (!settingTarget) targetTouched = true }
         })
@@ -79,14 +80,14 @@ class CloneRepoDialog(private val project: Project?) : DialogWrapper(project) {
             val notes = mutableListOf<String>()
             val repos = mutableListOf<Repo>()
             for ((label, tool, load) in listOf(Triple("GitHub", "gh", Repos::listGitHub), Triple("GitLab", "glab", Repos::listGitLab))) {
-                if (Repos.findTool(tool) == null) { notes += "$label: $tool-CLI nicht installiert"; continue }
-                runCatching(load).onSuccess { repos += it }.onFailure { notes += "$label: ${it.message} (im Terminal: $tool auth login)" }
+                if (Repos.findTool(tool) == null) { notes += msg("clone.noCli", label, tool); continue }
+                runCatching(load).onSuccess { repos += it }.onFailure { notes += msg("clone.loginHint", label, it.message ?: "", tool) }
             }
             ApplicationManager.getApplication().invokeLater {
                 all = repos
                 filter()
-                providerNote.text = if (notes.isEmpty()) "${repos.size} Repos über deine gh/glab-Anmeldung" else notes.joinToString(" · ") +
-                    ". Adresse kannst du immer von Hand eingeben."
+                providerNote.text = if (notes.isEmpty()) msg("clone.found", repos.size) else notes.joinToString(" · ") +
+                    msg("clone.manual")
             }
         }
     }
@@ -100,10 +101,10 @@ class CloneRepoDialog(private val project: Project?) : DialogWrapper(project) {
         row { cell(search).align(Align.FILL) }
         row { scrollCell(list).align(Align.FILL) }.resizableRow()
         row { cell(providerNote) }
-        row("Adresse:") { cell(url).columns(COLUMNS_LARGE).align(Align.FILL) }
-        row("Wird geklont nach:") {
+        row(msg("clone.url")) { cell(url).columns(COLUMNS_LARGE).align(Align.FILL) }
+        row(msg("clone.target")) {
             cell(target).columns(COLUMNS_LARGE).align(Align.FILL)
-                .comment("Auf deinem Mac, mit deinen Git-Zugangsdaten. Die Sandbox sieht später nur diesen Ordner.")
+                .comment(msg("clone.target.comment"))
         }
     }
 

@@ -9,24 +9,25 @@ import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.COLUMNS_LARGE
 import com.intellij.ui.dsl.builder.panel
 import de.javamark.agentsandbox.mcp.SafeMcpServer
+import de.javamark.agentsandbox.msg
 
 class SandboxConfigurable : BoundConfigurable("Agent Sandbox") {
 
     override fun createPanel(): DialogPanel {
         val s = SandboxSettings.get().state
         return panel {
-            group("Gefilterter MCP-Server für Sandboxen") {
-                row { checkBox("Aktiv").bindSelected(s::mcpEnabled) }
-                row("Port auf 127.0.0.1:") { intTextField(1024..65535).bindIntText(s::mcpPort) }
-                row("Name in sbx:") { textField().bindText(s::mcpName) }
-                row("IntelliJ-MCP (intern):") {
+            group(msg("settings.group.mcp")) {
+                row { checkBox(msg("settings.enabled")).bindSelected(s::mcpEnabled) }
+                row(msg("settings.port")) { intTextField(1024..65535).bindIntText(s::mcpPort) }
+                row(msg("settings.name")) { textField().bindText(s::mcpName) }
+                row(msg("settings.upstream")) {
                     textField().bindText(s::upstreamUrl).columns(COLUMNS_LARGE)
-                        .comment("Der eingebaute MCP-Server der IDE. Er wird nur vom Plugin angesprochen, nie direkt aus der Sandbox.")
+                        .comment(msg("settings.upstream.comment"))
                 }
             }
             group("sbx") {
-                row("sbx-Programm:") {
-                    textField().bindText(s::sbxPath).columns(COLUMNS_LARGE).comment("Leer lassen für automatische Suche")
+                row(msg("settings.sbxPath")) {
+                    textField().bindText(s::sbxPath).columns(COLUMNS_LARGE).comment(msg("settings.sbxPath.comment"))
                 }
             }
         }

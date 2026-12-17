@@ -80,9 +80,9 @@ class McpHandler(
                 else -> error(id, -32601, "Method not found: $method")
             }
         } catch (e: UpstreamError) {
-            error(id, e.code, e.message ?: "IDE-Fehler", e.data)
+            error(id, e.code, e.message ?: "IDE error", e.data)
         } catch (e: Exception) {
-            error(id, -32603, "Interner Fehler: ${e.message}")
+            error(id, -32603, "Internal error: ${e.message}")
         }
     }
 
@@ -97,8 +97,8 @@ class McpHandler(
             })
             addProperty(
                 "instructions",
-                "IntelliJ-Funktionen für das Projekt dieser Sandbox (Suche, Probleme, Refactorings). " +
-                    "Pfade sind relativ zum Projekt. Terminal, Run-Konfigurationen, Debugger, Build und Datenbank sind gesperrt.",
+                "IntelliJ features for this sandbox's project (search, problems, refactorings). " +
+                    "Paths are relative to the project. Terminal, run configurations, debugger, build and database are blocked.",
             )
         }
     }
@@ -147,17 +147,17 @@ class McpHandler(
     /** Checks the call and returns the workspace root it is confined to. */
     internal fun authorize(name: String, args: JsonObject, sandboxName: String?): Path {
         val rule = ToolPolicy.rule(name)
-            ?: throw PolicyViolation("Tool '$name' ist für Sandboxen gesperrt")
-        if (sandboxName.isNullOrBlank()) throw PolicyViolation("Unbekannte Sandbox (Header X-SBX-Sandbox-Name fehlt)")
+            ?: throw PolicyViolation("Tool '$name' is blocked for sandboxes")
+        if (sandboxName.isNullOrBlank()) throw PolicyViolation("Unknown sandbox (header X-SBX-Sandbox-Name is missing)")
         val workspace = workspaces.workspaceFor(sandboxName)
-            ?: throw PolicyViolation("Sandbox '$sandboxName' ist sbx nicht bekannt")
+            ?: throw PolicyViolation("Sandbox '$sandboxName' is not known to sbx")
         val root = PathGuard.realRoot(workspace)
         if (!openProjects.isOpen(root)) {
-            throw PolicyViolation("Das Projekt $root ist in IntelliJ nicht geöffnet. Öffne genau diesen Ordner als Projekt.")
+            throw PolicyViolation("Project $root is not open in IntelliJ. Open exactly this folder as a project.")
         }
         for (arg in rule.pathArgs) {
             val v = args.get(arg) ?: continue
-            if (!v.isJsonPrimitive) throw PolicyViolation("$arg muss ein Text sein")
+            if (!v.isJsonPrimitive) throw PolicyViolation("$arg must be a string")
             PathGuard.checkPath(root, v.asString, arg)
         }
         for (arg in rule.pathListArgs) {
@@ -170,8 +170,8 @@ class McpHandler(
             val escapes = PathGuard.escapingSymlinks(root)
             if (escapes.isNotEmpty()) {
                 throw PolicyViolation(
-                    "Im Projekt zeigen symbolische Links nach außen (${escapes.take(5).joinToString()}). " +
-                        "Solange es die gibt, sind projektweite Suchen gesperrt.",
+                    "Symbolic links in the project point outside of it (${escapes.take(5).joinToString()}). " +
+                        "Project-wide searches are blocked as long as they exist.",
                 )
             }
         }
@@ -182,7 +182,7 @@ class McpHandler(
         val v = args.get(arg) ?: return emptyList()
         if (v.isJsonNull) return emptyList()
         if (v.isJsonPrimitive) return listOf(v.asString)
-        if (!v.isJsonArray) throw PolicyViolation("$arg muss eine Liste sein")
+        if (!v.isJsonArray) throw PolicyViolation("$arg must be a list")
         return v.asJsonArray.map {
             if (!it.isJsonPrimitive) throw PolicyViolation("$arg darf nur Texte enthalten")
             it.asString

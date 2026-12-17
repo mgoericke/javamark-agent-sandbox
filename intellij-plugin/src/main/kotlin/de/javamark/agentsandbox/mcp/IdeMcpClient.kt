@@ -69,15 +69,15 @@ class IdeMcpClient(private val endpoint: () -> String) : Upstream {
                 continue
             }
             if (resp.statusCode() !in 200..299) {
-                throw UpstreamError(-32603, "IntelliJ-MCP antwortet mit HTTP ${resp.statusCode()}")
+                throw UpstreamError(-32603, "IntelliJ MCP answered with HTTP ${resp.statusCode()}")
             }
             val msg = extractMessage(body)
             msg.get("error")?.takeIf { it.isJsonObject }?.asJsonObject?.let {
-                throw UpstreamError(it.get("code")?.asInt ?: -32603, it.get("message")?.asString ?: "IDE-Fehler", it.get("data"))
+                throw UpstreamError(it.get("code")?.asInt ?: -32603, it.get("message")?.asString ?: "IDE error", it.get("data"))
             }
-            return msg.get("result") ?: throw UpstreamError(-32603, "Leere Antwort vom IntelliJ-MCP")
+            return msg.get("result") ?: throw UpstreamError(-32603, "Empty response from the IntelliJ MCP")
         }
-        throw UpstreamError(-32603, "IntelliJ-MCP: keine Sitzung möglich")
+        throw UpstreamError(-32603, "IntelliJ MCP: could not open a session")
     }
 
     private fun rpc(method: String, params: JsonObject) = JsonObject().apply {
@@ -98,7 +98,7 @@ class IdeMcpClient(private val endpoint: () -> String) : Upstream {
         val resp = try {
             http.send(req, HttpResponse.BodyHandlers.ofString())
         } catch (e: java.net.ConnectException) {
-            throw UpstreamError(-32603, "IntelliJ-MCP unter $url nicht erreichbar. Ist der MCP-Server in den IDE-Einstellungen aktiv?")
+            throw UpstreamError(-32603, "IntelliJ MCP at $url is not reachable. Is the MCP server enabled in the IDE settings?")
         }
         return resp to resp.body()
     }
@@ -123,6 +123,6 @@ class IdeMcpClient(private val endpoint: () -> String) : Upstream {
             }
         }
         flush()
-        return last ?: throw UpstreamError(-32603, "Unlesbare Antwort vom IntelliJ-MCP")
+        return last ?: throw UpstreamError(-32603, "Unreadable response from the IntelliJ MCP")
     }
 }

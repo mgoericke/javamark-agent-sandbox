@@ -1,5 +1,6 @@
 package de.javamark.agentsandbox.sbx
 
+import de.javamark.agentsandbox.msg
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
@@ -41,13 +42,13 @@ object SbxPolicy {
         "nebius" to listOf("api.studio.nebius.com"),
     )
 
-    private val RULE_LABELS = mapOf(
-        "default-ai-services" to "sbx-Standard: KI-Dienste",
-        "default-package-managers" to "sbx-Standard: Paketmanager",
-        "default-code-and-containers" to "sbx-Standard: Code & Container",
-        "default-cloud-infrastructure" to "sbx-Standard: Cloud",
-        "default-os-packages" to "sbx-Standard: OS-Pakete",
-        "default-cert-validation" to "sbx-Standard: Zertifikatsprüfung",
+    private val RULE_LABELS = mapOf<String?, String>(
+        "default-ai-services" to "network.origin.ai",
+        "default-package-managers" to "network.origin.packages",
+        "default-code-and-containers" to "network.origin.code",
+        "default-cloud-infrastructure" to "network.origin.cloud",
+        "default-os-packages" to "network.origin.os",
+        "default-cert-validation" to "network.origin.cert",
     )
 
     val ENV_NAME = Regex("^[A-Z_][A-Z0-9_]{0,63}$")
@@ -64,12 +65,12 @@ object SbxPolicy {
     fun hostProblem(host: String): String? {
         val h = host.trim().lowercase()
         return when {
-            h.isEmpty() -> "Bitte einen Host angeben"
-            h == "*" || h == "**" -> "Alles freizugeben geht bewusst nicht"
-            h.contains("://") || h.contains('/') -> "Nur den Host, ohne https:// und Pfad (z. B. api.example.com)"
-            !HOST_PATTERN.matches(h) -> "Ungültiger Host '$h' (z. B. api.example.com, *.example.com, host:8443)"
-            !h.contains('.') && !h.contains(':') && h != "localhost" -> "'$h' ist keine Domain. Gemeint ist z. B. $h.example.com"
-            h.substringAfter(':', "1").toInt() !in 1..65535 -> "Port muss zwischen 1 und 65535 liegen"
+            h.isEmpty() -> msg("host.empty")
+            h == "*" || h == "**" -> msg("host.all")
+            h.contains("://") || h.contains('/') -> msg("host.url")
+            !HOST_PATTERN.matches(h) -> msg("host.invalid", h)
+            !h.contains('.') && !h.contains(':') && h != "localhost" -> msg("host.noDomain", h)
+            h.substringAfter(':', "1").toInt() !in 1..65535 -> msg("host.port")
             else -> null
         }
     }
@@ -89,7 +90,7 @@ object SbxPolicy {
             val name = o.str("name") ?: return@mapNotNull null
             // The plugin's own MCP token is managed by the plugin, not by hand.
             if (name.startsWith("mcp:")) return@mapNotNull null
-            SecretInfo(name, o.str("scope") ?: "global", o.str("secret") ?: "gespeichert", BUILTIN_SERVICES[name] ?: emptyList(), true)
+            SecretInfo(name, o.str("scope") ?: "global", o.str("secret") ?: msg("secrets.stored"), BUILTIN_SERVICES[name] ?: emptyList(), true)
         } ?: emptyList()
         val custom = data.getAsJsonArray("custom_secrets")?.map { el ->
             val o = el.asJsonObject
@@ -115,14 +116,14 @@ object SbxPolicy {
     fun setSecret(name: String, value: CharArray, hosts: List<String>, scope: String) {
         val service = name.trim().lowercase()
         val cleanHosts = hosts.map { it.trim() }.filter { it.isNotEmpty() }
-        require(value.size >= 8) { "Der Wert muss mindestens 8 Zeichen lang sein" }
+        require(value.size >= 8) { msg("secrets.value.tooShort") }
         try {
             if (service in BUILTIN_SERVICES && cleanHosts.isEmpty()) {
                 SbxCli.run(listOf("secret", "set", service) + scopeArgs(scope) + "--force", stdin = String(value))
                 return
             }
-            require(ENV_NAME.matches(name.trim())) { "Name: Umgebungsvariable in Großbuchstaben, z. B. NEXUS_TOKEN (oder ein sbx-Dienst wie github ohne Hosts)" }
-            require(cleanHosts.isNotEmpty()) { "Bitte mindestens einen Host angeben, an den das Secret gehen darf" }
+            require(ENV_NAME.matches(name.trim())) { msg("secrets.name.invalid") }
+            require(cleanHosts.isNotEmpty()) { msg("secrets.hosts.missing") }
             cleanHosts.forEach { h -> hostProblem(h)?.let { throw IllegalArgumentException(it) } }
             // set-custom cannot update by name: drop an older one with the same env in this scope first.
             listSecrets().firstOrNull { !it.builtinService && it.scope == scope && it.name == name.trim() }?.placeholder?.let {
@@ -142,7 +143,7 @@ object SbxPolicy {
         if (secret.builtinService) {
             SbxCli.run(listOf("secret", "rm", secret.name) + scopeArgs(secret.scope) + "--force")
         } else {
-            val ph = secret.placeholder ?: throw SbxException("Secret ${secret.name} hat keinen Platzhalter")
+            val ph = secret.placeholder ?: throw SbxException(msg("secrets.noPlaceholder", secret.name))
             SbxCli.run(listOf("secret", "rm", "--placeholder", ph) + scopeArgs(secret.scope) + "--force")
         }
     }
@@ -161,7 +162,7 @@ object SbxPolicy {
             for (d in r.getAsJsonArray("resources")?.map { it.asString } ?: emptyList()) {
                 if (d == "**") continue
                 if (out.containsKey(d) && !builtin) continue
-                out[d] = AllowedDomain(d, if (builtin) RULE_LABELS[r.str("id")] ?: r.str("name") else null, builtin)
+                out[d] = AllowedDomain(d, if (builtin) RULE_LABELS[r.str("id")]?.let { msg(it) } ?: r.str("name") else null, builtin)
             }
         }
         return out.values.sortedWith(compareBy({ it.builtin }, { it.domain }))
@@ -179,7 +180,7 @@ object SbxPolicy {
             r.str("resource_type") == "network" && r.str("decision") == "allow" && r.str("scope") == "global" &&
                 r.get("editable")?.asBoolean == true && r.getAsJsonObject("provenance")?.str("created_via") != "default" &&
                 r.getAsJsonArray("resources")?.any { it.asString == domain } == true
-        } ?: throw SbxException("$domain gehört zu einer sbx-Standardregel oder ist nicht freigegeben")
+        } ?: throw SbxException(msg("network.notOwn", domain))
         SbxCli.run(listOf("policy", "rm", "network", "--id", own.str("id")!!, "--force"))
     }
 

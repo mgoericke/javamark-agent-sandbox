@@ -48,12 +48,12 @@ class SandboxStatusWidget(private val project: Project) : StatusBarWidget, Statu
         val mine = runCatching { SbxCli.list(maxAgeMs = 10_000) }.getOrNull()
             ?.filter { sb -> sb.workspace?.let { runCatching { Path.of(it).toRealPath() }.getOrNull() } == root }
         val (newIcon, newTip) = when {
-            mine == null -> SandboxIcons.ToolWindow to "Agent Sandbox: sbx nicht erreichbar"
-            mine.isEmpty() -> SandboxIcons.ToolWindow to "Agent Sandbox: keine Sandbox für dieses Projekt"
+            mine == null -> SandboxIcons.ToolWindow to msg("widget.unreachable")
+            mine.isEmpty() -> SandboxIcons.ToolWindow to msg("widget.none")
             else -> {
                 val best = mine.firstOrNull { it.status == "running" } ?: mine.first()
                 SandboxIcons.statusDot(best.status) to
-                    "Sandbox ${best.name} (${SandboxIcons.agentLabel(best.agent)}): ${SandboxIcons.statusLabel(best.status)}"
+                    msg("widget.sandbox", best.name, SandboxIcons.agentLabel(best.agent), SandboxIcons.statusLabel(best.status))
             }
         }
         if (newTip != tooltip) {

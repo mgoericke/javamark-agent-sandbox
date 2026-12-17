@@ -1,6 +1,7 @@
 package de.javamark.agentsandbox.toolwindow
 
 import com.intellij.openapi.project.Project
+import de.javamark.agentsandbox.msg
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
 import com.intellij.ui.dsl.builder.COLUMNS_MEDIUM
@@ -27,35 +28,32 @@ class NewSandboxDialog(project: Project, private val spec: NewSandboxSpec, priva
     DialogWrapper(project) {
 
     init {
-        title = "Neue Sandbox für dieses Projekt"
-        setOKButtonText("Anlegen und Agent starten")
+        title = msg("new.title")
+        setOKButtonText(msg("new.ok"))
         init()
     }
 
     override fun createCenterPanel(): JComponent = panel {
-        row("Projektordner:") { label(spec.workspace).comment("Nur diesen Ordner sieht der Agent, unter demselben Pfad wie auf deinem Mac.") }
-        row("Name:") {
+        row(msg("new.folder")) { label(spec.workspace).comment(msg("new.folder.comment")) }
+        row(msg("new.name")) {
             textField().bindText(spec::name).columns(COLUMNS_MEDIUM).focused()
                 .validationOnApply { validateName(it.text) }
-                .comment("Damit sprichst du sie an: sbx run --name …")
+                .comment(msg("new.name.comment"))
         }
-        row("Agent:") { comboBox(Agent.entries).bindItem(spec::agent.toNullableProperty()) }
+        row(msg("new.agent")) { comboBox(Agent.entries).bindItem(spec::agent.toNullableProperty()) }
         row {
-            checkBox("IntelliJ-Zugriff für den Agent (gefiltert: Suche, Probleme, Refactorings)").bindSelected(spec::ideAccess)
-                .comment("Terminal, Run-Konfigurationen, Debugger, Build und Datenbank bleiben gesperrt. Lässt sich später nicht mehr ändern.")
+            checkBox(msg("new.ide")).bindSelected(spec::ideAccess)
+                .comment(msg("new.ide.comment"))
         }
         row {
-            comment(
-                "Der Agent startet gleich im IntelliJ-Terminal. Beim ersten Mal lädt sbx das Image, das kann ein paar Minuten dauern. " +
-                    "Secrets wie API-Keys sieht der Agent nur als Platzhalter.",
-            )
+            comment(msg("new.note"))
         }
     }
 
     private fun com.intellij.ui.layout.ValidationInfoBuilder.validateName(name: String): ValidationInfo? = when {
-        !NAME.matches(name) -> error("2 bis 63 Zeichen: Kleinbuchstaben, Ziffern, Bindestriche")
-        name == "default" -> error("'default' ist reserviert")
-        name in taken -> error("Eine Sandbox mit diesem Namen gibt es schon")
+        !NAME.matches(name) -> error(msg("new.name.invalid"))
+        name == "default" -> error(msg("new.name.reserved"))
+        name in taken -> error(msg("new.name.taken"))
         else -> null
     }
 

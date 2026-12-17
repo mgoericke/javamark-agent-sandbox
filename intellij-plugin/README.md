@@ -1,73 +1,76 @@
-# Agent Sandbox – IntelliJ-Plugin
+# Agent Sandbox – IntelliJ plugin
 
-Verbindet IntelliJ mit den sbx-Sandboxen der Web-UI.
+Runs coding agents (Claude Code, Codex, OpenCode) in [Docker sbx](https://docs.docker.com/ai/sandboxes/) sandboxes,
+straight from IntelliJ.
 
-## Was es kann
+## Features
 
-Das Tool-Fenster **Agent Sandbox** (rechte Seitenleiste) ersetzt die Web-UI. Alles läuft direkt über die sbx-Kommandozeile,
-ohne zweites Programm, Token oder Browser.
+The **Agent Sandbox** tool window (right sidebar) does everything through the sbx command line. There is no second
+program, token or browser.
 
-| Tab | Inhalt |
+| Tab | Content |
 |---|---|
-| **Sandboxen** | Alle Sandboxen mit Agent-Icon und farbigem Status, die des offenen Projekts oben. **+** legt eine Sandbox für dieses Projekt an (Name, Agent, gefilterter IDE-Zugriff) und startet den Agent im IntelliJ-Terminal. Außerdem: Agent im Terminal, Shell in der Sandbox, Starten, Stoppen, Löschen (der Projektordner bleibt), Repo klonen. Darunter das Protokoll aller IDE-Zugriffe aus Sandboxen. |
-| **Secrets** | Secrets global oder pro Sandbox. sbx-Dienste (`github`, `anthropic`, `openai`, …) oder eigene Variablen wie `NEXUS_TOKEN`, die der Proxy nur an die genannten Hosts schickt. Die Sandbox sieht nur Platzhalter. |
-| **Netzwerk** | Freigegebene Domains und das Log der Zugriffe. Ein blockierter Host lässt sich mit einem Klick freigeben. |
-| **Anleitung** | So arbeitest du mit einer Sandbox, und was der Agent darf. |
+| **Sandboxes** | All sandboxes with agent icon and colored status; the ones for the open project come first. **+** creates a sandbox for this project (name, agent, filtered IDE access) and starts the agent in the IntelliJ terminal. Also: agent in terminal, shell in sandbox, start, stop, delete (the project folder stays), clone repo. Below the list is the log of all IDE calls from sandboxes. |
+| **Secrets** | Secrets, global or per sandbox. Either sbx services (`github`, `anthropic`, `openai`, …) or custom variables such as `NEXUS_TOKEN`, which the proxy sends only to the listed hosts. The sandbox only sees placeholders. |
+| **Network** | Allowed domains and the log of requests. You can allow a blocked host with one click. Entries are checked: a host needs a dot or a port, and URLs and paths are rejected. |
+| **Guide** | How to work with a sandbox, and what the agent may do. |
 
-Dazu:
-- **Hinweisleiste**, wenn das offene Projekt noch keine Sandbox hat, und ein **Statusleisten-Symbol** mit dem Zustand der Projekt-Sandbox.
-- **Repo klonen:** GitHub-Repos über deine `gh`-Anmeldung, GitLab über `glab`, oder eine Adresse von Hand. Der Zielordner
-  (Standard `~/agent-sandbox/workspaces/<repo>`) steht sichtbar im Dialog. Geklont wird auf dem Mac mit deinen Git-Zugangsdaten,
-  danach öffnet sich das Projekt und das Plugin bietet die Sandbox an.
-- **Warnung beim Anlegen**, wenn Codex oder OpenCode der Zugang fehlt (OpenAI-Key, ChatGPT-Login oder Anthropic-API-Key;
-  das Claude-Abo gilt in sbx nur für Claude Code).
+Also:
+- A **banner** when the open project has no sandbox yet, and a **status bar icon** with the state of the project's sandbox.
+- **Clone repo:** GitHub repos through your `gh` login, GitLab through `glab`, or an address entered by hand. The dialog shows
+  the target folder (default `~/agent-sandbox/workspaces/<repo>`). Cloning runs on your Mac with your Git credentials; then
+  the project opens and the plugin offers to create a sandbox.
+- A **warning when creating a sandbox** if Codex or OpenCode lacks access (OpenAI key, ChatGPT login or Anthropic API key;
+  in sbx, the Claude subscription only works for Claude Code).
 
-### Gefilterter IDE-Zugriff für Agents (MCP)
+### Filtered IDE access for agents (MCP)
 
-Das Plugin öffnet `http://127.0.0.1:64480/mcp` mit einem zufälligen Token (liegt im Passwortspeicher der IDE) und leitet nur eine
-Allowlist an den eingebauten MCP-Server der IDE weiter: Suche, Symbolinfo, Aufrufanalyse, Probleme/Lint, Umbenennen, Imports,
-Formatieren, Dateien lesen, Module, Abhängigkeiten, Git-Status. Gesperrt bleiben Terminal, Run-Konfigurationen, Debugger,
-Coverage, Build, Datenbank, inspection.kts und alles, was künftige IDE-Versionen neu mitbringen.
+The plugin opens `http://127.0.0.1:64480/mcp` with a random token (stored in the IDE password safe) and forwards only an
+allowlist to the IDE's built-in MCP server: search, symbol info, call analysis, problems/lint, rename, imports, reformat,
+read files, modules, dependencies, Git status. Terminal, run configurations, debugger, coverage, build, database,
+inspection.kts and anything future IDE versions add stay blocked.
 
-Jeder Aufruf ist auf den Projektordner der aufrufenden Sandbox beschränkt. sbx schickt dafür den Sandbox-Namen mit
-(`--sandbox-identity-headers`), das Plugin ermittelt den Ordner über `sbx ls`. Pfade außerhalb, URLs, Archiv-Einträge und
-Symlinks nach draußen werden abgelehnt; `projectPath` setzt immer das Plugin. Der Ordner muss in IntelliJ genau als Projekt
-geöffnet sein.
+Every call is confined to the project folder of the calling sandbox. sbx sends the sandbox name along
+(`--sandbox-identity-headers`), and the plugin looks up its folder with `sbx ls`. Paths outside the folder, URLs, archive
+entries and symlinks pointing outside are rejected; the plugin always sets `projectPath` itself. The folder must be open in
+IntelliJ as a project, exactly.
 
-## Einrichten
+## Setup
 
-1. Plugin holen: Die fertige ZIP liegt unter
-   [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases) (`agent-sandbox-intellij-<version>.zip`).
-   Oder selbst bauen: `./gradlew buildPlugin` → `build/distributions/`.
-2. In IntelliJ: *Settings › Plugins › ⚙ › Install Plugin from Disk…*, ZIP wählen, IDE neu starten. Eine ältere Version wird dabei ersetzt.
-3. Im eingebauten MCP-Server der IDE muss *Settings › Tools › MCP Server* aktiv sein (Standard-Port 64342).
-4. Im Tool-Fenster **„IDE-Zugriff in sbx registrieren“** klicken. Das legt das Token als sbx-Secret
-   `mcp:idea-safe:token` ab, registriert `idea-safe` und bietet an, den ungefilterten Eintrag `idea` zu entfernen.
-5. Sandboxen bekommen den Zugriff mit `sbx create … --static-mcp idea-safe …`,
-   laufende mit `sbx mcp load idea-safe --sandbox <name>`.
+1. Get the plugin: the ready-made ZIP is on the
+   [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases) page (`agent-sandbox-intellij-<version>.zip`).
+   Or build it yourself: `./gradlew buildPlugin` → `build/distributions/`.
+2. In IntelliJ: *Settings › Plugins › ⚙ › Install Plugin from Disk…*, pick the ZIP, restart the IDE. This replaces an older version.
+3. The IDE's built-in MCP server must be enabled under *Settings › Tools › MCP Server* (default port 64342).
+4. In the tool window, click **Register IDE access in sbx**. This stores the token as the sbx secret
+   `mcp:idea-safe:token`, registers `idea-safe` and offers to remove the unfiltered `idea` entry.
+5. New sandboxes created in the plugin get the access automatically. By hand: `sbx run --static-mcp idea-safe …`,
+   or for a running sandbox `sbx mcp load idea-safe --sandbox <name>`.
 
-Einstellungen: *Settings › Tools › Agent Sandbox* (Port, Name in sbx, Adresse des IDE-MCP, Pfad zu sbx).
+Settings: *Settings › Tools › Agent Sandbox* (port, name in sbx, address of the IDE MCP server, path to sbx).
 
-## Entwicklung
+## Development
 
-- Gebaut wird gegen die lokal installierte IDE (`localIdePath` in `gradle.properties`), sonst gegen 2025.3.
-  Unterstützt: IntelliJ 2025.3 bis 2026.3 (Build 253–263).
-- `./gradlew test` prüft die Filterlogik (Allowlist, Pfade, Symlinks, fehlende Sandbox-Kennung), Repo-Adressen und Zielordner
-  sowie die Zugangs-Warnungen.
-- `SBX_LIVE=1 ./gradlew test` liest zusätzlich Secrets, Domains und Log aus dem echten sbx; `SBX_LIVE_WRITE=1` legt eine
-  Test-Domain und ein Test-Secret an und entfernt sie wieder.
-- `./gradlew runIde -PopenProject=/pfad` startet eine Test-IDE mit dem Plugin.
-- `./gradlew buildPlugin -PlocalIdePath=` baut wie die CI gegen IntelliJ 2025.3 (wird einmal heruntergeladen).
+- Builds against the locally installed IDE (`localIdePath` in `gradle.properties`), otherwise against 2025.3.
+  Supported: IntelliJ 2025.3 to 2026.3 (builds 253–263).
+- All user-facing text is in `src/main/resources/messages/AgentSandboxBundle.properties`; the Guide tab is
+  `src/main/resources/guide/guide.html`. Messages returned to agents over MCP are English text in the code.
+- `./gradlew test` checks the filter logic (allowlist, paths, symlinks, missing sandbox identity), repo addresses, target
+  folders, host validation and the access warnings.
+- `SBX_LIVE=1 ./gradlew test` also reads secrets, domains and the log from the real sbx; `SBX_LIVE_WRITE=1` creates a test
+  domain and a test secret and removes them again.
+- `./gradlew runIde -PopenProject=/path` starts a test IDE with the plugin.
+- `./gradlew buildPlugin -PlocalIdePath=` builds against IntelliJ 2025.3 like the CI does (downloaded once).
+- `./gradlew devMcpServer -Ptoken=…` starts the filter without the IDE against a running IntelliJ, for end-to-end tests
+  through the sbx gateway (it does not check whether the project is open).
 
 ## Release
 
-Version in `build.gradle.kts` hochzählen, committen, dann Tag pushen:
+Bump the version in `build.gradle.kts`, commit, then push a tag:
 
 ```bash
-git tag plugin-v0.7.0 && git push origin plugin-v0.7.0
+git tag plugin-v0.8.0 && git push origin plugin-v0.8.0
 ```
 
-Der Workflow *Plugin-Release* baut und testet gegen IntelliJ 2025.3 und hängt die ZIP an ein GitHub-Release.
-Passt der Tag nicht zur Version, bricht er ab. Die CI baut Plugin und Web-UI nur, wenn sich dort etwas geändert hat.
-- `./gradlew devMcpServer -Ptoken=…` startet den Filter ohne IDE gegen eine laufende IntelliJ, für
-  Ende-zu-Ende-Tests über das sbx-Gateway (prüft nicht, ob das Projekt geöffnet ist).
+The *Plugin release* workflow builds and tests against IntelliJ 2025.3 and attaches the ZIP to a GitHub release. It stops
+if the tag does not match the version. CI builds the plugin and the web UI only when something changed there.

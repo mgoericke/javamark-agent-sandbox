@@ -13,6 +13,7 @@ import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.ListTableModel
+import de.javamark.agentsandbox.msg
 import de.javamark.agentsandbox.sbx.AllowedDomain
 import de.javamark.agentsandbox.sbx.NetworkEvent
 import de.javamark.agentsandbox.sbx.SbxPolicy
@@ -26,33 +27,33 @@ import javax.swing.ListSelectionModel
 class NetworkPanel(private val project: Project) : SimpleToolWindowPanel(true, true) {
 
     private val domains = ListTableModel<AllowedDomain>(
-        Ui.col<AllowedDomain>("Freigegeben") { it.domain },
-        Ui.col<AllowedDomain>("Herkunft") { if (it.builtin) it.note ?: "sbx-Standard" else "von dir" },
+        Ui.col<AllowedDomain>(msg("network.col.allowed")) { it.domain },
+        Ui.col<AllowedDomain>(msg("network.col.origin")) { if (it.builtin) it.note ?: msg("network.origin.default") else msg("network.origin.you") },
     )
     private val domainTable = JBTable(domains).apply { setSelectionMode(ListSelectionModel.SINGLE_SELECTION) }
     private val log = ListTableModel<NetworkEvent>(
-        Ui.col<NetworkEvent>("Zuletzt") { it.time.replace('T', ' ').take(19) },
-        Ui.col<NetworkEvent>("Sandbox") { it.sandbox },
-        Ui.col<NetworkEvent>("Host") { it.host },
-        Ui.col<NetworkEvent>("Ergebnis") { if (it.blocked) "blockiert" else "erlaubt" },
-        Ui.col<NetworkEvent>("Anzahl") { it.count.toString() },
-        Ui.col<NetworkEvent>("Grund") { it.reason ?: "" },
+        Ui.col<NetworkEvent>(msg("network.col.last")) { it.time.replace('T', ' ').take(19) },
+        Ui.col<NetworkEvent>(msg("col.sandbox")) { it.sandbox },
+        Ui.col<NetworkEvent>(msg("network.col.host")) { it.host },
+        Ui.col<NetworkEvent>(msg("network.col.result")) { if (it.blocked) msg("result.blocked") else msg("result.allowed") },
+        Ui.col<NetworkEvent>(msg("network.col.count")) { it.count.toString() },
+        Ui.col<NetworkEvent>(msg("network.col.reason")) { it.reason ?: "" },
     )
     private val logTable = JBTable(log).apply {
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
-        emptyText.text = "Noch keine Zugriffe protokolliert"
+        emptyText.text = msg("network.empty")
     }
-    private val onlyBlocked = JBCheckBox("nur blockierte", true).apply { addActionListener { refreshLog() } }
+    private val onlyBlocked = JBCheckBox(msg("network.onlyBlocked"), true).apply { addActionListener { refreshLog() } }
     private var allEvents: List<NetworkEvent> = emptyList()
 
     init {
         val group = DefaultActionGroup().apply {
-            add(Ui.action("Domain freigeben", AllIcons.General.Add) { add() })
-            add(Ui.action("Freigabe entfernen", AllIcons.General.Remove, { selectedDomain()?.builtin == false }) { remove() })
-            add(Ui.action("Blockierten Host freigeben", AllIcons.Actions.Commit, { selectedEvent()?.blocked == true }) {
+            add(Ui.action(msg("network.action.allow"), AllIcons.General.Add) { add() })
+            add(Ui.action(msg("network.action.remove"), AllIcons.General.Remove, { selectedDomain()?.builtin == false }) { remove() })
+            add(Ui.action(msg("network.action.allowBlocked"), AllIcons.Actions.Commit, { selectedEvent()?.blocked == true }) {
                 selectedEvent()?.let { add(it.host.substringBefore(':')) }
             })
-            add(Ui.action("Aktualisieren", AllIcons.Actions.Refresh) { refresh() })
+            add(Ui.action(msg("action.refresh"), AllIcons.Actions.Refresh) { refresh() })
         }
         val toolbar = ActionManager.getInstance().createActionToolbar("AgentSandboxNetwork", group, true)
         toolbar.targetComponent = this
@@ -60,14 +61,14 @@ class NetworkPanel(private val project: Project) : SimpleToolWindowPanel(true, t
 
         val logPanel = JPanel(BorderLayout()).apply {
             add(JPanel(FlowLayout(FlowLayout.LEFT)).apply {
-                add(JLabel("Zugriffe der Sandboxen"))
+                add(JLabel(msg("network.log.title")))
                 add(onlyBlocked)
             }, BorderLayout.NORTH)
             add(ScrollPaneFactory.createScrollPane(logTable), BorderLayout.CENTER)
         }
         val domainPanel = JPanel(BorderLayout()).apply {
             add(ScrollPaneFactory.createScrollPane(domainTable), BorderLayout.CENTER)
-            add(JLabel("<html>Freigaben gelten für alle Sandboxen. Alles andere blockiert der sbx-Proxy.</html>")
+            add(JLabel(msg("network.note"))
                 .apply { border = JBUI.Borders.empty(4, 8) }, BorderLayout.SOUTH)
         }
         setContent(JBSplitter(true, 0.45f).apply {
@@ -93,8 +94,8 @@ class NetworkPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     private fun add(preset: String = "") {
         val d = Messages.showInputDialog(
             project,
-            "Domain, die alle Sandboxen erreichen dürfen (z. B. nexus.firma.de, *.firma.de, host:8443):",
-            "Domain freigeben", null, preset,
+            msg("network.allow.prompt"),
+            msg("network.allow.title"), null, preset,
             object : InputValidatorEx {
                 override fun getErrorText(inputString: String) = SbxPolicy.hostProblem(inputString)
             },
@@ -104,7 +105,7 @@ class NetworkPanel(private val project: Project) : SimpleToolWindowPanel(true, t
 
     private fun remove() {
         val d = selectedDomain() ?: return
-        if (Messages.showYesNoDialog(project, "Freigabe für ${d.domain} entfernen?", "Agent Sandbox", null) != Messages.YES) return
+        if (Messages.showYesNoDialog(project, msg("network.remove.confirm", d.domain), "Agent Sandbox", null) != Messages.YES) return
         Ui.background(project, { SbxPolicy.removeDomain(d.domain) }) { refresh() }
     }
 }

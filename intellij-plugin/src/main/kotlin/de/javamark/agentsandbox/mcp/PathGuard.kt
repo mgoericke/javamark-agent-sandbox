@@ -22,11 +22,11 @@ object PathGuard {
     /** Real path of the workspace root. */
     fun realRoot(workspace: String): Path {
         val p = Path.of(workspace)
-        if (!p.isAbsolute) throw PolicyViolation("Workspace '$workspace' ist kein absoluter Pfad")
+        if (!p.isAbsolute) throw PolicyViolation("Workspace '$workspace' is not an absolute path")
         return try {
             p.toRealPath()
         } catch (e: IOException) {
-            throw PolicyViolation("Workspace '$workspace' existiert nicht")
+            throw PolicyViolation("Workspace '$workspace' does not exist")
         }
     }
 
@@ -34,17 +34,17 @@ object PathGuard {
     fun checkPath(root: Path, raw: String, arg: String) {
         if (raw.isEmpty()) return
         if (raw.contains("://") || raw.contains('!') || raw.contains('\u0000')) {
-            throw PolicyViolation("$arg: nur Pfade im Projekt erlaubt, keine URLs oder Archiv-Einträge ('$raw')")
+            throw PolicyViolation("$arg: only paths inside the project are allowed, no URLs or archive entries ('$raw')")
         }
         val candidate = try {
             val p = Path.of(raw)
             (if (p.isAbsolute) p else root.resolve(p)).normalize()
         } catch (e: InvalidPathException) {
-            throw PolicyViolation("$arg: ungültiger Pfad '$raw'")
+            throw PolicyViolation("$arg: invalid path '$raw'")
         }
         val real = realPathOfNearestExisting(candidate)
         if (!real.startsWith(root)) {
-            throw PolicyViolation("$arg: '$raw' liegt außerhalb des Sandbox-Projekts")
+            throw PolicyViolation("$arg: '$raw' is outside the sandbox project")
         }
     }
 
@@ -54,7 +54,7 @@ object PathGuard {
         if (pattern.startsWith("/") || pattern.startsWith("~") || pattern.contains("..") ||
             pattern.contains("://") || Regex("^[A-Za-z]:").containsMatchIn(pattern)
         ) {
-            throw PolicyViolation("$arg: nur projektrelative Muster erlaubt ('$raw')")
+            throw PolicyViolation("$arg: only project-relative patterns are allowed ('$raw')")
         }
     }
 
@@ -70,7 +70,7 @@ object PathGuard {
             existing.toRealPath()
         } catch (e: IOException) {
             // A dangling symlink: refuse rather than guess where it would point.
-            throw PolicyViolation("'$path' verweist auf ein nicht vorhandenes Ziel")
+            throw PolicyViolation("'$path' points to a target that does not exist")
         }
         for (part in rest) real = real.resolve(part)
         return real.normalize()
@@ -110,7 +110,7 @@ object PathGuard {
 
             override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
         })
-        if (count > MAX_ENTRIES) escapes += "(mehr als $MAX_ENTRIES Einträge, Prüfung unvollständig)"
+        if (count > MAX_ENTRIES) escapes += "(more than $MAX_ENTRIES entries, check incomplete)"
         scans[root] = Scan(now, escapes)
         return escapes
     }

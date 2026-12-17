@@ -18,6 +18,7 @@ import com.intellij.ui.dsl.builder.toNullableProperty
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.ListTableModel
+import de.javamark.agentsandbox.msg
 import de.javamark.agentsandbox.sbx.SbxCli
 import de.javamark.agentsandbox.sbx.SbxPolicy
 import de.javamark.agentsandbox.sbx.SecretInfo
@@ -31,31 +32,28 @@ import javax.swing.ListSelectionModel
 class SecretsPanel(private val project: Project) : SimpleToolWindowPanel(true, true) {
 
     private val model = ListTableModel<SecretInfo>(
-        Ui.col<SecretInfo>("Name") { it.name },
-        Ui.col<SecretInfo>("Gilt für") { if (it.scope == "global") "alle Sandboxen" else "nur ${it.scope}" },
-        Ui.col<SecretInfo>("Geht nur an") { it.hosts.joinToString() },
-        Ui.col<SecretInfo>("Wert") { it.hint },
+        Ui.col<SecretInfo>(msg("secrets.col.name")) { it.name },
+        Ui.col<SecretInfo>(msg("secrets.col.scope")) { if (it.scope == "global") msg("secrets.scope.all") else msg("secrets.scope.only", it.scope) },
+        Ui.col<SecretInfo>(msg("secrets.col.hosts")) { it.hosts.joinToString() },
+        Ui.col<SecretInfo>(msg("secrets.col.value")) { it.hint },
     )
     private val table = JBTable(model).apply {
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
-        emptyText.text = "Noch keine Secrets"
+        emptyText.text = msg("secrets.empty")
     }
 
     init {
         val group = DefaultActionGroup().apply {
-            add(Ui.action("Secret hinzufügen oder ersetzen", AllIcons.General.Add) { edit() })
-            add(Ui.action("Secret entfernen", AllIcons.General.Remove, { table.selectedRow >= 0 }) { remove() })
-            add(Ui.action("Aktualisieren", AllIcons.Actions.Refresh) { refresh() })
+            add(Ui.action(msg("secrets.action.add"), AllIcons.General.Add) { edit() })
+            add(Ui.action(msg("secrets.action.remove"), AllIcons.General.Remove, { table.selectedRow >= 0 }) { remove() })
+            add(Ui.action(msg("action.refresh"), AllIcons.Actions.Refresh) { refresh() })
         }
         val toolbar = ActionManager.getInstance().createActionToolbar("AgentSandboxSecrets", group, true)
         toolbar.targetComponent = this
         setToolbar(toolbar.component)
         setContent(JPanel(BorderLayout()).apply {
             add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER)
-            add(JLabel(
-                "<html>Secrets bleiben auf deinem Mac. Der sbx-Proxy setzt sie nur bei Anfragen an die genannten Hosts ein; " +
-                    "in der Sandbox steht nur ein Platzhalter. Neue Secrets gelten sofort auch für laufende Sandboxen.</html>",
-            ).apply { border = JBUI.Borders.empty(6, 8) }, BorderLayout.SOUTH)
+            add(JLabel(msg("secrets.note")).apply { border = JBUI.Borders.empty(6, 8) }, BorderLayout.SOUTH)
         })
         refresh()
     }
@@ -66,8 +64,8 @@ class SecretsPanel(private val project: Project) : SimpleToolWindowPanel(true, t
 
     private fun remove() {
         val s = selected() ?: return
-        val where = if (s.scope == "global") "für alle Sandboxen" else "für ${s.scope}"
-        if (Messages.showYesNoDialog(project, "Secret ${s.name} ($where) entfernen?", "Agent Sandbox", "Entfernen", "Abbrechen", null) != Messages.YES) return
+        val where = if (s.scope == "global") msg("secrets.where.all") else msg("secrets.where.one", s.scope)
+        if (Messages.showYesNoDialog(project, msg("secrets.remove.confirm", s.name, where), "Agent Sandbox", msg("button.remove"), msg("button.cancel"), null) != Messages.YES) return
         Ui.background(project, { SbxPolicy.removeSecret(s) }) { refresh() }
     }
 
@@ -91,30 +89,30 @@ class SecretsPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         fun value(): CharArray = valueField.password
 
         init {
-            title = "Secret hinzufügen"
+            title = msg("secrets.dialog.title")
             init()
         }
 
         override fun createCenterPanel(): JComponent = panel {
-            row("Name:") {
+            row(msg("secrets.dialog.name")) {
                 textField().bindText(::name).columns(COLUMNS_LARGE).focused()
-                    .comment("Ein sbx-Dienst (${SbxPolicy.BUILTIN_SERVICES.keys.joinToString()}) oder eine Umgebungsvariable wie NEXUS_TOKEN")
+                    .comment(msg("secrets.dialog.name.comment", SbxPolicy.BUILTIN_SERVICES.keys.joinToString()))
             }
-            row("Wert:") { cell(valueField).columns(COLUMNS_LARGE) }
-            row("Hosts:") {
+            row(msg("secrets.dialog.value")) { cell(valueField).columns(COLUMNS_LARGE) }
+            row(msg("secrets.dialog.hosts")) {
                 textField().bindText(::hosts).columns(COLUMNS_LARGE)
-                    .comment("Nur für eigene Secrets: wohin der Wert gesendet werden darf, z. B. nexus.firma.de, *.firma.de")
+                    .comment(msg("secrets.dialog.hosts.comment"))
             }
-            row("Gilt für:") { comboBox(scopeList).bindItem(::scope.toNullableProperty()) }
+            row(msg("secrets.dialog.scope")) { comboBox(scopeList).bindItem(::scope.toNullableProperty()) }
         }
 
         override fun doValidate() = when {
-            valueField.password.size < 8 -> com.intellij.openapi.ui.ValidationInfo("Mindestens 8 Zeichen", valueField)
+            valueField.password.size < 8 -> com.intellij.openapi.ui.ValidationInfo(msg("secrets.dialog.tooShort"), valueField)
             else -> null
         }
     }
 
     companion object {
-        private const val GLOBAL = "alle Sandboxen"
+        private val GLOBAL get() = msg("secrets.scope.all")
     }
 }

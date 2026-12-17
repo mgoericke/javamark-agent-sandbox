@@ -1,5 +1,6 @@
 package de.javamark.agentsandbox.sbx
 
+import de.javamark.agentsandbox.msg
 import com.google.gson.JsonParser
 import java.io.File
 import java.nio.file.Files
@@ -33,7 +34,7 @@ object SbxCli {
             val f = Path.of(dir, "sbx")
             if (Files.isExecutable(f)) return f.toString()
         }
-        throw SbxException("sbx nicht gefunden. Pfad in Einstellungen › Tools › Agent Sandbox eintragen.")
+        throw SbxException(msg("sbx.notFound"))
     }
 
     fun run(args: List<String>, stdin: String? = null, timeoutSec: Long = 60): String {
@@ -46,7 +47,7 @@ object SbxCli {
         val outReader = Thread { stdout = proc.inputStream.bufferedReader().readText() }.apply { isDaemon = true; start() }
         if (!proc.waitFor(timeoutSec, TimeUnit.SECONDS)) {
             proc.destroyForcibly()
-            throw SbxException("sbx ${args.firstOrNull()} hat nicht rechtzeitig geantwortet")
+            throw SbxException(msg("sbx.timeout", args.firstOrNull() ?: ""))
         }
         outReader.join(2000)
         errReader.join(2000)

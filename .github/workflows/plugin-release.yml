@@ -1,4 +1,4 @@
-name: Plugin-Release
+name: Plugin release
 
 # Push a tag like plugin-v0.6.0: builds and tests the IntelliJ plugin and
 # publishes agent-sandbox-intellij-<version>.zip as a GitHub release.
@@ -34,23 +34,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true
-      - name: Tag und Plugin-Version vergleichen
+      - name: Check tag against plugin version
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)
-          test "plugin-v$version" = "$TAG" || { echo "::error::Tag $TAG passt nicht zur Version $version in build.gradle.kts"; exit 1; }
+          test "plugin-v$version" = "$TAG" || { echo "::error::Tag $TAG does not match version $version in build.gradle.kts"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - run: ./gradlew test buildPlugin -PlocalIdePath= --console=plain
-      - name: Release anlegen
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip="build/distributions/agent-sandbox-intellij-$VERSION.zip"
           test -f "$zip"
-          notes="IntelliJ-Plugin Agent Sandbox $VERSION für IntelliJ IDEA 2025.3 bis 2026.3.
+          notes="Agent Sandbox IntelliJ plugin $VERSION for IntelliJ IDEA 2025.3 to 2026.3.
 
-          Installieren: ZIP herunterladen, in IntelliJ *Settings › Plugins › ⚙ › Install Plugin from Disk…* wählen, IDE neu starten."
+          Install: download the ZIP, choose *Settings › Plugins › ⚙ › Install Plugin from Disk…* in IntelliJ, restart the IDE."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$zip" --clobber
           else
-            gh release create "$TAG" "$zip" --title "IntelliJ-Plugin $VERSION" --notes "$notes"
+            gh release create "$TAG" "$zip" --title "IntelliJ plugin $VERSION" --notes "$notes"
           fi

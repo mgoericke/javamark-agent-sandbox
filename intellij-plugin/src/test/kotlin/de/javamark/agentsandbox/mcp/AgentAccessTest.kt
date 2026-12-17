@@ -16,7 +16,7 @@ class AgentAccessTest {
         assertNull(AgentAccess.warning(Agent.CLAUDE, emptyList()))
         assertNotNull(AgentAccess.warning(Agent.CODEX, listOf(svc("anthropic"))))
         assertNull(AgentAccess.warning(Agent.CODEX, listOf(svc("openai"))))
-        assertTrue(AgentAccess.warning(Agent.OPENCODE, listOf(svc("anthropic", "(oauth configured)")))!!.contains("Claude-Abo"))
+        assertTrue(AgentAccess.warning(Agent.OPENCODE, listOf(svc("anthropic", "(oauth configured)")))!!.contains("Claude subscription"))
         assertNull(AgentAccess.warning(Agent.OPENCODE, listOf(svc("anthropic"))))
         assertNotNull(AgentAccess.warning(Agent.CODEX, listOf(svc("openai", scope = "other-sandbox"))))
     }

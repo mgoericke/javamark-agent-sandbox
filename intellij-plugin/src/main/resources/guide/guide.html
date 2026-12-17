@@ -1,0 +1,25 @@
+<html><body>
+<h3>How to work with a sandbox</h3>
+<ol>
+  <li><b>Create it once:</b> click <b>+</b> in the <i>Sandboxes</i> tab. The sandbox gets exactly this project's folder
+      and the filtered IntelliJ access.</li>
+  <li><b>Work:</b> <i>Start agent in terminal</i> opens the agent in the IntelliJ terminal
+      (<code>sbx run --name &lt;name&gt;</code>, which also works in any other terminal). A stopped sandbox starts along with it.</li>
+  <li><b>Follow along in the IDE:</b> you see the agent's changes in the editor right away. Review and commit in IntelliJ as usual.</li>
+  <li><b>Check things on the side:</b> <i>Shell in sandbox</i> opens a second shell with the same view as the agent, handy for tests and builds.</li>
+  <li><b>Done for the day:</b> stop the sandbox. Your project stays as it is, because it lives on your Mac.</li>
+</ol>
+<h3>What the agent may do</h3>
+<ul>
+  <li>Only this project folder, at the same path as on your Mac. <code>~/.ssh</code>, <code>~/.aws</code> and other projects do not exist there.</li>
+  <li>Network access only to allowed domains (<i>Network</i> tab). Blocked requests show up there, and you can allow them with one click.</li>
+  <li>It sees secrets (<i>Secrets</i> tab) only as placeholders. The sbx proxy inserts the real value only into requests to the allowed hosts.</li>
+  <li>IntelliJ features: search, problems, refactorings. Terminal, run configurations, debugger, build and database are blocked.
+      Every call is logged below the sandbox list. For this, the project folder must be open as a project in IntelliJ.</li>
+</ul>
+<h3>Good to know</h3>
+<ul>
+  <li>The IDE itself runs outside the sandbox with your normal permissions, so builds and tests started from the IDE are not isolated.</li>
+  <li>Deleting removes only the sandbox (installed packages, agent history), never your project folder.</li>
+</ul>
+</body></html>

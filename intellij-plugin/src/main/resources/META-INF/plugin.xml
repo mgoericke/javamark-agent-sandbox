@@ -3,9 +3,11 @@
     <name>Agent Sandbox</name>
     <vendor>javamark</vendor>
     <description><![CDATA[
-    Works with sbx sandboxes for coding agents (Claude Code, Codex, OpenCode).
+    Run coding agents (Claude Code, Codex, OpenCode) in Docker sbx sandboxes, straight from IntelliJ.
     <ul>
-      <li>Tool window: list, start and stop sandboxes and open the agent of the current project in the terminal.</li>
+      <li>Create a sandbox for the open project, start the agent in the IntelliJ terminal, stop or delete it.</li>
+      <li>Clone a GitHub or GitLab repo and get a sandbox for it in one go.</li>
+      <li>Manage secrets (the sandbox only sees placeholders) and allowed domains, and see blocked requests.</li>
       <li>Filtered, token-protected MCP endpoint: sandboxes get safe IDE features (search, problems, refactorings)
           confined to their own project. Terminal, run configurations, debugger, build and database stay blocked.</li>
     </ul>

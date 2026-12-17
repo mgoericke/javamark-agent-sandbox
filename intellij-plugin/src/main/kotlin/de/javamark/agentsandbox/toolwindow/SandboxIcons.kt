@@ -4,6 +4,7 @@ import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.ColorIcon
 import com.intellij.util.ui.JBUI
+import de.javamark.agentsandbox.msg
 import javax.swing.Icon
 
 object SandboxIcons {
@@ -34,10 +35,10 @@ object SandboxIcons {
     }
 
     fun statusLabel(status: String) = when (status) {
-        "running" -> "läuft"
-        "stopped" -> "gestoppt"
-        "starting" -> "startet …"
-        "stopping" -> "stoppt …"
+        "running" -> msg("status.running")
+        "stopped" -> msg("status.stopped")
+        "starting" -> msg("status.starting")
+        "stopping" -> msg("status.stopping")
         else -> status
     }
 

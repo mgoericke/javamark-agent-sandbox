@@ -1,5 +1,6 @@
 package de.javamark.agentsandbox.sbx
 
+import de.javamark.agentsandbox.msg
 import com.google.gson.JsonParser
 import java.io.File
 import java.nio.file.Files
@@ -23,7 +24,7 @@ object Repos {
 
     fun checkUrl(url: String): String {
         val u = url.trim()
-        require(REPO_URL.matches(u) && !u.contains("..")) { "Bitte eine https- oder SSH-Adresse eines Repos angeben (z. B. https://github.com/org/repo)" }
+        require(REPO_URL.matches(u) && !u.contains("..")) { msg("repos.badUrl") }
         return u
     }
 
@@ -36,10 +37,10 @@ object Repos {
     fun checkTarget(target: String): Path {
         val raw = target.trim()
         val p = Path.of(if (raw == "~") home else if (raw.startsWith("~/")) home + raw.substring(1) else raw).toAbsolutePath().normalize()
-        require(p.startsWith(home) && p != Path.of(home)) { "Zielordner muss in deinem Home-Verzeichnis liegen" }
-        require(Path.of(home).relativize(p).none { it.toString().startsWith(".") }) { "Versteckte Ordner sind als Ziel nicht erlaubt" }
+        require(p.startsWith(home) && p != Path.of(home)) { msg("repos.notInHome") }
+        require(Path.of(home).relativize(p).none { it.toString().startsWith(".") }) { msg("repos.hidden") }
         require(!Files.exists(p) || (Files.isDirectory(p) && Files.list(p).use { !it.findAny().isPresent })) {
-            "$p gibt es schon. Öffne den Ordner direkt als Projekt oder wähle einen anderen Namen."
+            msg("repos.exists", p)
         }
         return p
     }
@@ -47,7 +48,7 @@ object Repos {
     fun display(p: Path): String = p.toString().let { if (it.startsWith(home)) "~" + it.removePrefix(home) else it }
 
     private fun cli(vararg cmd: String, timeoutSec: Long = 20): String {
-        val exe = findTool(cmd[0]) ?: throw SbxException("${cmd[0]} nicht gefunden")
+        val exe = findTool(cmd[0]) ?: throw SbxException(msg("tool.notFound", cmd[0]))
         val proc = ProcessBuilder(listOf(exe) + cmd.drop(1)).redirectErrorStream(false).apply {
             environment()["GIT_TERMINAL_PROMPT"] = "0"
             environment()["PATH"] = (listOf("/opt/homebrew/bin", "/usr/local/bin") + (environment()["PATH"] ?: "")).joinToString(File.pathSeparator)
@@ -59,7 +60,7 @@ object Repos {
         val o = Thread { out = proc.inputStream.bufferedReader().readText() }.apply { isDaemon = true; start() }
         if (!proc.waitFor(timeoutSec, TimeUnit.SECONDS)) {
             proc.destroyForcibly()
-            throw SbxException("${cmd[0]} hat nicht rechtzeitig geantwortet")
+            throw SbxException(msg("tool.timeout", cmd[0]))
         }
         t.join(1000)
         o.join(1000)

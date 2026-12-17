@@ -6,6 +6,7 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.wm.ToolWindowManager
+import de.javamark.agentsandbox.msg
 import java.util.concurrent.ConcurrentHashMap
 
 /** Projects just cloned through the plugin: offer a sandbox when they open. */
@@ -27,8 +28,8 @@ class OfferSandboxActivity : ProjectActivity {
         val base = project.basePath ?: return
         if (!PendingSandbox.paths.remove(base)) return
         NotificationGroupManager.getInstance().getNotificationGroup("Agent Sandbox")
-            .createNotification("Repo geklont nach $base. Jetzt eine Sandbox dafür anlegen?", NotificationType.INFORMATION)
-            .addAction(NotificationAction.createSimpleExpiring("Sandbox anlegen") { PendingSandbox.createFor(project) })
+            .createNotification(msg("pending.cloned", base), NotificationType.INFORMATION)
+            .addAction(NotificationAction.createSimpleExpiring(msg("banner.create")) { PendingSandbox.createFor(project) })
             .notify(project)
     }
 }

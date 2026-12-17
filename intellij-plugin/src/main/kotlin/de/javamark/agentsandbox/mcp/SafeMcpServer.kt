@@ -58,7 +58,7 @@ class SafeMcpServer : Disposable {
             lastError = null
             log.info("Agent Sandbox MCP listening on ${settings.mcpUrl()}")
         } catch (e: Exception) {
-            lastError = "Port ${settings.mcpPort} nicht verfügbar: ${e.message}"
+            lastError = "Port ${settings.mcpPort} is not available: ${e.message}"
             log.warn(lastError, e)
         }
         notifyListeners()
