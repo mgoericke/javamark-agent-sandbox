@@ -51,7 +51,28 @@ object SbxPolicy {
     )
 
     val ENV_NAME = Regex("^[A-Z_][A-Z0-9_]{0,63}$")
-    val HOST_PATTERN = Regex("^(\\*\\*?\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)*(:\\d{1,5})?$", RegexOption.IGNORE_CASE)
+    /**
+     * A host as sbx expects it: api.example.com, *.example.com, **.example.com, optionally :port.
+     * A single word without dot (e.g. a repo name) is refused unless it has a port, like nexus:8443.
+     */
+    val HOST_PATTERN = Regex(
+        "^(\\*\\*?\\.)?(?!-)[a-z0-9-]{1,63}(?<!-)(\\.(?!-)[a-z0-9-]{1,63}(?<!-))*(:\\d{1,5})?$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Null if [host] is fine, otherwise why not. */
+    fun hostProblem(host: String): String? {
+        val h = host.trim().lowercase()
+        return when {
+            h.isEmpty() -> "Bitte einen Host angeben"
+            h == "*" || h == "**" -> "Alles freizugeben geht bewusst nicht"
+            h.contains("://") || h.contains('/') -> "Nur den Host, ohne https:// und Pfad (z. B. api.example.com)"
+            !HOST_PATTERN.matches(h) -> "Ungültiger Host '$h' (z. B. api.example.com, *.example.com, host:8443)"
+            !h.contains('.') && !h.contains(':') && h != "localhost" -> "'$h' ist keine Domain. Gemeint ist z. B. $h.example.com"
+            h.substringAfter(':', "1").toInt() !in 1..65535 -> "Port muss zwischen 1 und 65535 liegen"
+            else -> null
+        }
+    }
 
     private fun json(vararg args: String): JsonObject =
         JsonParser.parseString(SbxCli.run(args.toList() + listOf("--json", "--no-input")).ifBlank { "{}" }).asJsonObject
@@ -102,7 +123,7 @@ object SbxPolicy {
             }
             require(ENV_NAME.matches(name.trim())) { "Name: Umgebungsvariable in Großbuchstaben, z. B. NEXUS_TOKEN (oder ein sbx-Dienst wie github ohne Hosts)" }
             require(cleanHosts.isNotEmpty()) { "Bitte mindestens einen Host angeben, an den das Secret gehen darf" }
-            cleanHosts.forEach { require(HOST_PATTERN.matches(it)) { "Ungültiger Host '$it' (z. B. api.example.com, *.example.com, host:8443)" } }
+            cleanHosts.forEach { h -> hostProblem(h)?.let { throw IllegalArgumentException(it) } }
             // set-custom cannot update by name: drop an older one with the same env in this scope first.
             listSecrets().firstOrNull { !it.builtinService && it.scope == scope && it.name == name.trim() }?.placeholder?.let {
                 SbxCli.run(listOf("secret", "rm", "--placeholder", it) + scopeArgs(scope) + "--force")
@@ -148,7 +169,7 @@ object SbxPolicy {
 
     fun addDomain(domain: String) {
         val d = domain.trim().lowercase()
-        require(HOST_PATTERN.matches(d)) { "Ungültiger Host '$d' (z. B. api.example.com, *.example.com, host:8443)" }
+        hostProblem(d)?.let { throw IllegalArgumentException(it) }
         SbxCli.run(listOf("policy", "allow", "network", d))
     }
 

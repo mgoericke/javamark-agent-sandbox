@@ -4,6 +4,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.InputValidatorEx
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.ui.JBSplitter
@@ -93,12 +94,11 @@ class NetworkPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         val d = Messages.showInputDialog(
             project,
             "Domain, die alle Sandboxen erreichen dürfen (z. B. nexus.firma.de, *.firma.de, host:8443):",
-            "Domain freigeben", null, preset, null,
-        )?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        if (d == "*" || d == "**") {
-            Messages.showErrorDialog(project, "Alles freizugeben geht bewusst nicht über das Plugin.", "Agent Sandbox")
-            return
-        }
+            "Domain freigeben", null, preset,
+            object : InputValidatorEx {
+                override fun getErrorText(inputString: String) = SbxPolicy.hostProblem(inputString)
+            },
+        )?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
         Ui.background(project, { SbxPolicy.addDomain(d) }) { refresh() }
     }
 
