@@ -1,5 +1,10 @@
 # javamark-agent-sandbox
 
+[![CI](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mgoericke/javamark-agent-sandbox?label=Plugin)](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
+![IntelliJ](https://img.shields.io/badge/IntelliJ-2025.3%E2%80%932026.3-000?logo=intellijidea)
+![macOS](https://img.shields.io/badge/macOS-sbx-blue?logo=apple)
+
 **KI-Coding-Agents im Unternehmen einsetzen, ohne ihnen den ganzen Rechner zu geben.**
 
 Claude Code, Codex und OpenCode laufen hier jeweils in einer eigenen microVM. Sie sehen nur den
@@ -8,6 +13,16 @@ Trotzdem bleiben sie an die IDE angebunden: Über einen gefilterten MCP-Zugang k
 suchen, Inspections lesen und refactoren, aber kein Terminal und keine Run-Konfiguration auf dem Host starten.
 
 Die Bedienung läuft über ein **IntelliJ-Plugin**. Wer kein IntelliJ nutzt, nimmt die **Web-UI**.
+
+<!-- Screenshot des Tool-Fensters folgt: docs/images/plugin-toolwindow.png -->
+
+**Im IntelliJ-Plugin:**
+
+- Sandbox für das offene Projekt anlegen, starten, stoppen und löschen
+- Agent-Sitzung und Shell direkt im IntelliJ-Terminal
+- Secrets global oder pro Sandbox, freigegebene Domains, Blockier-Log mit Freigabe per Klick
+- Repo von GitHub oder GitLab klonen und als Sandbox öffnen
+- Gefilterter IDE-Zugriff für Agents (`idea-safe`), auf den Projektordner der Sandbox beschränkt
 
 ## Warum
 
@@ -80,12 +95,13 @@ sbx settings set telemetry.disabled true && sbx daemon restart   # optional
 # 2. Secrets hinterlegen, z. B. den Anthropic-Key
 sbx secret set anthropic
 
-# 3. Plugin bauen
+# 3. Plugin bauen (oder ZIP aus den Releases laden)
 cd intellij-plugin && ./gradlew buildPlugin
 ```
 
-4. In IntelliJ unter *Settings › Plugins › ⚙ › Install Plugin from Disk…* die ZIP aus
-   `intellij-plugin/build/distributions/` installieren.
+4. In IntelliJ unter *Settings › Plugins › ⚙ › Install Plugin from Disk…* die ZIP installieren:
+   entweder fertig aus den [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
+   oder selbst gebaut aus `intellij-plugin/build/distributions/`.
 5. Unter *Settings › Tools › MCP Server* den MCP-Server der IDE einschalten.
 6. Im Tool-Fenster **Agent Sandbox** auf **„IDE-Zugriff in sbx registrieren“** klicken.
 7. Sandbox für das offene Projekt anlegen und den Agenten im Terminal starten.
@@ -128,3 +144,10 @@ sofort in der IDE, und umgekehrt.
 | [`intellij-plugin/`](intellij-plugin/) | Tool-Fenster, Sandbox-Verwaltung, MCP-Filter `idea-safe` (Kotlin, Gradle) | aktiv, Hauptoberfläche |
 | [`web-ui/`](web-ui/) | Lokale Web-Oberfläche (Node/TypeScript, keine Laufzeit-Abhängigkeiten) | eingefroren, optional |
 | [`docs/`](docs/) | Hintergrund und Recherche, siehe [docs/README.md](docs/README.md) | |
+
+## Mehr
+
+- [SECURITY.md](SECURITY.md): Lücken melden, Sicherheitsmodell, bekannte Grenzen
+- [CONTRIBUTING.md](CONTRIBUTING.md): Entwicklung, Regeln für Änderungen
+- [CHANGELOG.md](CHANGELOG.md): Änderungen pro Version
+- Releases mit der Plugin-ZIP: [GitHub Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases)

@@ -1,0 +1,51 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung! **Sicherheitslücken bitte nicht hier**, sondern vertraulich wie in [SECURITY.md](https://github.com/mgoericke/javamark-agent-sandbox/blob/main/SECURITY.md) beschrieben.
+        Bitte keine Secrets, Tokens oder internen Hostnamen in Logs oder Screenshots.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Komponente
+      options: [IntelliJ-Plugin, Web-UI, Doku]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Und was hättest du stattdessen erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Sandbox mit Agent … anlegen
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versionen
+      description: Plugin (Settings › Plugins), IntelliJ, `sbx version`, macOS
+      placeholder: "Plugin 0.6.0, IntelliJ 2026.3.1, sbx v0.57.0, macOS 27.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code, Codex, OpenCode, anderer / egal]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: z. B. aus `idea.log` oder der Ausgabe von `sbx … --debug`. Bitte vorher bereinigen.
+      render: text

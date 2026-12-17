@@ -1,0 +1,20 @@
+name: Idee vorschlagen
+description: Neue Funktion oder Verbesserung
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Welches Problem soll gelöst werden?
+      description: Beschreib die Situation, nicht gleich die Lösung.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Wie könnte es gehen?
+  - type: textarea
+    id: security
+    attributes:
+      label: Auswirkung auf die Sicherheit
+      description: Bekommt ein Agent dadurch mehr Zugriff, etwa auf ein neues IDE-Tool, Dateien oder das Netz? Wenn ja, warum ist das vertretbar?
