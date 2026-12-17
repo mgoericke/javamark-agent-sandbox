@@ -36,8 +36,10 @@ geöffnet sein.
 
 ## Einrichten
 
-1. Plugin bauen: `./gradlew buildPlugin` → `build/distributions/agent-sandbox-intellij-<version>.zip`
-2. In IntelliJ: *Settings › Plugins › ⚙ › Install Plugin from Disk…*, ZIP wählen, IDE neu starten.
+1. Plugin holen: Die fertige ZIP liegt unter
+   [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases) (`agent-sandbox-intellij-<version>.zip`).
+   Oder selbst bauen: `./gradlew buildPlugin` → `build/distributions/`.
+2. In IntelliJ: *Settings › Plugins › ⚙ › Install Plugin from Disk…*, ZIP wählen, IDE neu starten. Eine ältere Version wird dabei ersetzt.
 3. Im eingebauten MCP-Server der IDE muss *Settings › Tools › MCP Server* aktiv sein (Standard-Port 64342).
 4. Im Tool-Fenster **„IDE-Zugriff in sbx registrieren“** klicken. Das legt das Token als sbx-Secret
    `mcp:idea-safe:token` ab, registriert `idea-safe` und bietet an, den ungefilterten Eintrag `idea` zu entfernen.
@@ -55,5 +57,17 @@ Einstellungen: *Settings › Tools › Agent Sandbox* (Port, Name in sbx, Adress
 - `SBX_LIVE=1 ./gradlew test` liest zusätzlich Secrets, Domains und Log aus dem echten sbx; `SBX_LIVE_WRITE=1` legt eine
   Test-Domain und ein Test-Secret an und entfernt sie wieder.
 - `./gradlew runIde -PopenProject=/pfad` startet eine Test-IDE mit dem Plugin.
+- `./gradlew buildPlugin -PlocalIdePath=` baut wie die CI gegen IntelliJ 2025.3 (wird einmal heruntergeladen).
+
+## Release
+
+Version in `build.gradle.kts` hochzählen, committen, dann Tag pushen:
+
+```bash
+git tag plugin-v0.7.0 && git push origin plugin-v0.7.0
+```
+
+Der Workflow *Plugin-Release* baut und testet gegen IntelliJ 2025.3 und hängt die ZIP an ein GitHub-Release.
+Passt der Tag nicht zur Version, bricht er ab. Die CI baut Plugin und Web-UI nur, wenn sich dort etwas geändert hat.
 - `./gradlew devMcpServer -Ptoken=…` startet den Filter ohne IDE gegen eine laufende IntelliJ, für
   Ende-zu-Ende-Tests über das sbx-Gateway (prüft nicht, ob das Projekt geöffnet ist).

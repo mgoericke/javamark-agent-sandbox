@@ -26,11 +26,13 @@ kotlin {
 dependencies {
     intellijPlatform {
         val localIde = providers.gradleProperty("localIdePath").orNull
-        if (localIde != null && file(localIde).exists()) local(localIde) else intellijIdea("2025.3")
+        if (!localIde.isNullOrBlank() && file(localIde).exists()) local(localIde) else intellijIdea("2025.3")
         bundledPlugin("org.jetbrains.plugins.terminal")
     }
     testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // The 2025.3 platform test runtime loads JUnit 4 classes.
+    testRuntimeOnly("junit:junit:4.13.2")
 }
 
 intellijPlatform {

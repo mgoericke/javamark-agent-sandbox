@@ -1,0 +1,56 @@
+name: Plugin-Release
+
+# Push a tag like plugin-v0.6.0: builds and tests the IntelliJ plugin and
+# publishes agent-sandbox-intellij-<version>.zip as a GitHub release.
+on:
+  push:
+    tags: ["plugin-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Bestehender Tag, z. B. plugin-v0.6.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    defaults:
+      run:
+        working-directory: intellij-plugin
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Tag und Plugin-Version vergleichen
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)
+          test "plugin-v$version" = "$TAG" || { echo "::error::Tag $TAG passt nicht zur Version $version in build.gradle.kts"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: ./gradlew test buildPlugin -PlocalIdePath= --console=plain
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="build/distributions/agent-sandbox-intellij-$VERSION.zip"
+          test -f "$zip"
+          notes="IntelliJ-Plugin Agent Sandbox $VERSION für IntelliJ IDEA 2025.3 bis 2026.3.
+
+          Installieren: ZIP herunterladen, in IntelliJ *Settings › Plugins › ⚙ › Install Plugin from Disk…* wählen, IDE neu starten."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$zip" --clobber
+          else
+            gh release create "$TAG" "$zip" --title "IntelliJ-Plugin $VERSION" --notes "$notes"
+          fi
