@@ -488,18 +488,31 @@ const views = {
 
   async mcp() {
     const m = await api("mcp");
+    const managed = m.managedBy;
     $view.innerHTML = `
       <h1>IntelliJ-MCP</h1>
-      <p class="lede">Gibt Agents in der Sandbox Zugriff auf deine IDE: Suche, Inspections, Refactorings. Werkzeuge, die Code direkt auf deinem Mac ausführen, sind standardmäßig gesperrt, sonst wäre die Sandbox umgehbar.</p>
+      <p class="lede">Gibt Agents in der Sandbox Zugriff auf deine IDE: Suche, Inspections, Refactorings. Werkzeuge, die Code direkt auf deinem Mac ausführen, sind gesperrt, sonst wäre die Sandbox umgehbar.</p>
+      ${m.unfilteredRegistered ? `
+        <div class="callout">
+          <strong>Ungefilterter IDE-Zugang „idea“ ist noch registriert.</strong> Darüber kämen Agents an Terminal und Run-Konfigurationen.
+          Neue Sandboxen bekommen ihn nicht, trotzdem besser entfernen. sbx kann ihn außerdem nicht zusammen mit „idea-safe“ laden.
+          <div class="callout-actions"><button id="rm-unfiltered" class="danger">„idea“ entfernen</button></div>
+        </div>` : ""}
+      ${managed ? `
+        <div class="callout info"><strong>Verwaltet vom ${esc(managed.name)}.</strong> ${esc(managed.note)}
+          ${m.enabled ? `<span class="sub">Neue Sandboxen bekommen den gefilterten Zugang „idea-safe“ automatisch. Für eine schon laufende Sandbox: <span class="mono">sbx mcp load idea-safe --sandbox &lt;name&gt;</span></span>` : ""}
+        </div>` : ""}
       <div class="panel"><div class="group">
         <div class="group-main">
-          <strong>IDE-Integration aktiv</strong>
-          <p>Der Proxy reicht MCP-Aufrufe an IntelliJ weiter und filtert dabei die gesperrten Werkzeuge.</p>
-          <div class="inline narrow"><input type="url" id="endpoint" value="${esc(m.ideEndpoint)}"><button id="save-endpoint">Speichern</button></div>
+          <strong>${managed ? `Gefilterter IDE-Zugang ${m.enabled ? "eingerichtet" : "nicht eingerichtet"}` : "IDE-Integration aktiv"}</strong>
+          <p>${managed ? "Das Plugin prüft jeden Aufruf und beschränkt ihn auf den Projektordner der aufrufenden Sandbox." : "Der Proxy reicht MCP-Aufrufe an IntelliJ weiter und filtert dabei die gesperrten Werkzeuge."}</p>
+          ${managed
+            ? `<span class="mono muted">${esc(m.ideEndpoint)}</span>`
+            : `<div class="inline narrow"><input type="url" id="endpoint" value="${esc(m.ideEndpoint)}"><button id="save-endpoint">Speichern</button></div>`}
         </div>
-        <label class="toggle"><input type="checkbox" id="enabled" ${m.enabled ? "checked" : ""}><span></span></label>
+        ${managed ? `<span class="pill ${m.enabled ? "running" : ""}">${m.enabled ? "Aktiv" : "Aus"}</span>` : `<label class="toggle"><input type="checkbox" id="enabled" ${m.enabled ? "checked" : ""}><span></span></label>`}
       </div></div>
-      <div class="panel ${m.enabled ? "" : "is-disabled"}">
+      <div class="panel ${m.enabled || managed ? "" : "is-disabled"}">
         ${m.groups.map((g) => `
           <div class="group">
             <div class="group-main">
@@ -507,13 +520,19 @@ const views = {
               <p>${esc(g.description)}</p>
               <div class="tools">${g.tools.map((t) => `<code>${esc(t)}</code>`).join("")}</div>
             </div>
-            <label class="toggle" title="${g.allowed ? "Erlaubt" : "Gesperrt"}"><input type="checkbox" data-group="${esc(g.id)}" data-risky="${g.risky}" ${g.allowed ? "checked" : ""}><span></span></label>
+            ${managed
+              ? `<span class="pill ${g.allowed ? "allowed" : "blocked"}">${g.allowed ? "Erlaubt" : "Gesperrt"}</span>`
+              : `<label class="toggle" title="${g.allowed ? "Erlaubt" : "Gesperrt"}"><input type="checkbox" data-group="${esc(g.id)}" data-risky="${g.risky}" ${g.allowed ? "checked" : ""}><span></span></label>`}
           </div>`).join("")}
       </div>`;
 
-    document.getElementById("enabled").addEventListener("change", (e) =>
+    document.getElementById("rm-unfiltered")?.addEventListener("click", () => {
+      if (!confirm("Den ungefilterten IDE-Zugang „idea“ aus sbx entfernen? Sandboxen, die ihn schon geladen haben, verlieren ihn.")) return;
+      attempt(async () => { await api("mcp", { method: "PUT", body: { removeUnfiltered: true } }); await views.mcp(); }, "„idea“ entfernt");
+    });
+    document.getElementById("enabled")?.addEventListener("change", (e) =>
       attempt(async () => { await api("mcp", { method: "PUT", body: { enabled: e.target.checked } }); await views.mcp(); }));
-    document.getElementById("save-endpoint").addEventListener("click", () =>
+    document.getElementById("save-endpoint")?.addEventListener("click", () =>
       attempt(() => api("mcp", { method: "PUT", body: { ideEndpoint: document.getElementById("endpoint").value } }), "Adresse gespeichert"));
     $view.querySelectorAll("[data-group]").forEach((cb) => cb.addEventListener("change", () => {
       if (cb.checked && cb.dataset.risky === "true" && !confirm("Dieses Werkzeug führt Code außerhalb der Sandbox aus. Der Agent könnte damit an deine Secrets und Dateien kommen. Trotzdem erlauben?")) {

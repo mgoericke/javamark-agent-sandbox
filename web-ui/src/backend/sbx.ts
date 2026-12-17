@@ -2,7 +2,6 @@ import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
-import { defaultMcpGroups } from "./mcp-groups.ts";
 import {
   UserError,
   type AgentType,
@@ -10,6 +9,7 @@ import {
   type BackendInfo,
   type CreateSandboxInput,
   type McpSettings,
+  type McpToolGroup,
   type NetworkEvent,
   type Sandbox,
   type SandboxBackend,
@@ -43,9 +43,14 @@ const BUILTIN_SERVICES: Record<string, string[]> = {
   nebius: ["api.studio.nebius.com"],
 };
 
-/** Name under which the IntelliJ MCP server is registered with sbx. */
-const MCP_NAME = "idea";
-const DEFAULT_IDE_ENDPOINT = "http://127.0.0.1:64342/stream";
+/**
+ * Filtered IntelliJ MCP, registered by the IntelliJ plugin ("IDE-Zugriff in sbx registrieren").
+ * The plugin owns its token, so the UI never registers it itself.
+ */
+const MCP_NAME = "idea-safe";
+/** Older unfiltered entry pointing straight at the IDE. Never attach it to a sandbox. */
+const UNFILTERED_MCP_NAME = "idea";
+const DEFAULT_IDE_ENDPOINT = "http://127.0.0.1:64480/mcp";
 
 /** Labels for the default rule sets sbx ships with its "balanced" preset. */
 const RULE_LABELS: Record<string, string> = {
@@ -302,46 +307,66 @@ export class SbxBackend implements SandboxBackend {
 
   // ---------------------------------------------------------------- IntelliJ MCP
 
+  private async mcpServers(): Promise<string[]> {
+    return (await this.json<{ name: string }[]>(["mcp", "ls"])).map((x) => x.name);
+  }
+
+  /** Only the filtered server counts; "idea" and "idea-safe" must never be loaded together. */
   private async mcpRegistered(): Promise<boolean> {
-    const servers = await this.json<{ name: string }[]>(["mcp", "ls"]);
-    return servers.some((s) => s.name === MCP_NAME);
+    return (await this.mcpServers()).includes(MCP_NAME);
   }
 
   async getMcpSettings(): Promise<McpSettings> {
-    const enabled = await this.mcpRegistered();
+    const servers = await this.mcpServers();
+    const enabled = servers.includes(MCP_NAME);
     let ideEndpoint = DEFAULT_IDE_ENDPOINT;
     if (enabled) {
       const text = await this.run(["mcp", "inspect", MCP_NAME]);
       ideEndpoint = text.match(/URL:\s*(\S+)/)?.[1] ?? ideEndpoint;
     }
-    // sbx forwards every tool of a registered server; per-tool filtering arrives with
-    // the IntelliJ plugin. Report the truth: all groups are reachable when enabled.
-    const groups = defaultMcpGroups().map((g) => ({ ...g, allowed: enabled }));
-    return { enabled, ideEndpoint, groups };
+    return {
+      enabled,
+      ideEndpoint,
+      groups: pluginPolicy(),
+      managedBy: {
+        name: "IntelliJ-Plugin „Agent Sandbox“",
+        note: enabled
+          ? "Der gefilterte Zugang idea-safe ist registriert. Die Freigaben legt das Plugin fest."
+          : "Noch nicht eingerichtet: Im IntelliJ-Tool-Fenster „Agent Sandbox“ auf „IDE-Zugriff in sbx registrieren“ klicken.",
+      },
+      unfilteredRegistered: servers.includes(UNFILTERED_MCP_NAME),
+    };
   }
 
   async updateMcpSettings(
-    patch: Partial<Pick<McpSettings, "enabled" | "ideEndpoint">> & { groups?: { id: string; allowed: boolean }[] },
+    patch: Parameters<SandboxBackend["updateMcpSettings"]>[0],
   ): Promise<McpSettings> {
-    if (patch.groups?.length) {
-      throw new UserError(
-        "sbx gibt alle IntelliJ-Tools ungefiltert weiter. Die Auswahl einzelner Tool-Gruppen kommt mit dem IntelliJ-Plugin.",
-        501,
-      );
+    if (patch.removeUnfiltered) {
+      if ((await this.mcpServers()).includes(UNFILTERED_MCP_NAME)) await this.run(["mcp", "rm", UNFILTERED_MCP_NAME, "--force"]);
+      return this.getMcpSettings();
     }
-    const current = await this.getMcpSettings();
-    const enabled = patch.enabled ?? current.enabled;
-    const endpoint = patch.ideEndpoint ? toHostEndpoint(patch.ideEndpoint) : current.ideEndpoint;
-
-    if (current.enabled && (!enabled || endpoint !== current.ideEndpoint)) {
-      await this.run(["mcp", "rm", MCP_NAME, "--force"]);
-    }
-    if (enabled && (!current.enabled || endpoint !== current.ideEndpoint)) {
-      // The gateway runs on the host, so a loopback URL is right; it needs the SSRF opt-out.
-      await this.run(["mcp", "add", MCP_NAME, "--url", endpoint, "--skip-ssrf-check"]);
-    }
-    return this.getMcpSettings();
+    throw new UserError(
+      "Der IDE-Zugriff wird im IntelliJ-Plugin eingerichtet (Tool-Fenster „Agent Sandbox“ › „IDE-Zugriff in sbx registrieren“). Dort liegen auch Token und Freigaben.",
+      400,
+    );
   }
+}
+
+/** What the plugin's allowlist lets through, in the UI's group shape (read-only). */
+function pluginPolicy(): McpToolGroup[] {
+  const g = (id: string, label: string, description: string, tools: string[], allowed: boolean, risky = false): McpToolGroup => ({
+    id, label, description, tools, allowed, risky,
+  });
+  return [
+    g("navigation", "Suche & Navigation", "Symbole, Dateien und Text finden, Symbolinfo, Aufrufanalyse.", ["search_symbol", "search_text", "search_regex", "search_file", "get_symbol_info", "analyze_calls"], true),
+    g("inspections", "Probleme & Lint", "Fehler und Warnungen der IDE lesen.", ["get_file_problems", "lint_files"], true),
+    g("refactoring", "Refactorings", "Umbenennen, Imports optimieren, Formatieren.", ["rename_refactoring", "optimize_imports", "reformat_file"], true),
+    g("read", "Dateien lesen & Projektinfo", "Dateien lesen, Module, Abhängigkeiten, Git-Status.", ["read_file", "get_project_modules", "get_project_dependencies", "git_status"], true),
+    g("build", "Build & Coverage", "Läuft mit deinen Rechten auf dem Mac.", ["build_project", "coverage_run_configuration"], false, true),
+    g("terminal", "Terminal", "Führt Befehle direkt auf deinem Mac aus, außerhalb der Sandbox.", ["execute_terminal_command"], false, true),
+    g("run-configs", "Run-Konfigurationen & Debugger", "Startet Programme auf deinem Mac mit deinen Rechten.", ["execute_run_configuration", "xdebug_start_debugger_session"], false, true),
+    g("database", "Datenbanken & inspection.kts", "Nutzt gespeicherte DB-Zugänge bzw. führt Skripte in der IDE aus.", ["execute_sql_query", "run_inspection_kts"], false, true),
+  ];
 }
 
 export const createSbxBackend = (): SandboxBackend => new SbxBackend();
@@ -436,18 +461,4 @@ async function checkProjectPath(input: string): Promise<string> {
   const st = await stat(path).catch(() => null);
   if (!st?.isDirectory()) throw new UserError(`Ordner ${path} gibt es nicht`);
   return path;
-}
-
-/** The UI may still carry the in-container style URL; the sbx gateway runs on the host. */
-function toHostEndpoint(url: string): string {
-  let u: URL;
-  try {
-    u = new URL(url);
-  } catch {
-    throw new UserError(`Ungültige MCP-URL "${url}"`);
-  }
-  if (u.protocol !== "http:" && u.protocol !== "https:") throw new UserError("MCP-URL muss mit http:// oder https:// beginnen");
-  if (u.hostname === "host.docker.internal") u.hostname = "127.0.0.1";
-  if (u.pathname === "/sse") u.pathname = "/stream";
-  return u.toString();
 }

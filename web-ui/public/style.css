@@ -248,3 +248,5 @@ td.actions button + button { margin-left: 6px; }
 .guide-secrets .button { margin-left: auto; font-size: 13px; }
 .target { font-size: 13px; color: var(--ink-2); background: var(--accent-soft); border-radius: 7px; padding: 7px 10px; }
 .target .mono { color: var(--ink); font-weight: 600; }
+.callout .sub { margin-top: 6px; }
+.callout-actions { margin-top: 10px; }

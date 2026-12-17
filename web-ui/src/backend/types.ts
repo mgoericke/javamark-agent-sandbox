@@ -71,6 +71,10 @@ export interface McpSettings {
   /** URL of the IntelliJ MCP server on the host, reached through the proxy. */
   ideEndpoint: string;
   groups: McpToolGroup[];
+  /** Set when the policy is not editable here, e.g. it comes from the IntelliJ plugin. */
+  managedBy?: { name: string; note: string };
+  /** An unfiltered IDE MCP entry is still registered and should be removed. */
+  unfilteredRegistered?: boolean;
 }
 
 export interface BackendInfo {
@@ -104,6 +108,8 @@ export interface SandboxBackend {
   getMcpSettings(): Promise<McpSettings>;
   updateMcpSettings(patch: Partial<Pick<McpSettings, "enabled" | "ideEndpoint">> & {
     groups?: { id: string; allowed: boolean }[];
+    /** Remove the unfiltered IDE MCP entry. */
+    removeUnfiltered?: boolean;
   }): Promise<McpSettings>;
 }
 
