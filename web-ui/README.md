@@ -1,8 +1,6 @@
 # Agent Sandbox – web UI
 
-> **Status: frozen, optional.** The main UI is the [IntelliJ plugin](../intellij-plugin/).
-> The web UI stays as an alternative for people who don't use IntelliJ. It gets bug fixes,
-> but no new features.
+The browser counterpart to the [IntelliJ plugin](../intellij-plugin/), for any editor.
 
 A local web UI for sbx sandboxes (Claude Code, Codex, OpenCode). It runs as a regular program under your user,
 without a system service and without sudo. It listens on `127.0.0.1` only and requires a token that is

@@ -3,7 +3,7 @@
 As of 2026-12-17, verified on a Mac with sbx v0.57.0.
 
 > **Note:** This is the research log. Section 6 (filter proxy in the web UI) is outdated: the MCP filter is now
-> provided by the IntelliJ plugin as `idea-safe`, and the web UI is frozen.
+> provided by the IntelliJ plugin as `idea-safe`.
 > The current architecture is described in the [main README](../README.md).
 
 ## 1. Installing and running without admin rights
@@ -17,7 +17,7 @@ As of 2026-12-17, verified on a Mac with sbx v0.57.0.
 - Requirement: `sbx login` (Docker OAuth in the browser). Without it, `mcp`, `run` and others don't work.
 - Then once: `sbx policy init balanced` (default deny with a base allowlist).
 - Telemetry goes to Docker by default; turn it off with `sbx settings set telemetry.disabled true && sbx daemon restart`.
-- On a work laptop: Homebrew must be owned by your user (`/opt/homebrew` owned by you).
+- Homebrew must be owned by your user (`/opt/homebrew` owned by you), otherwise installing needs admin rights.
 
 ## 2. Secrets
 
@@ -84,7 +84,7 @@ Browser ──http://127.0.0.1:<port>?token=…──▶ Node server (npx, user 
 
 1. ~~`sbx login`, `sbx policy init balanced`~~ done (2026-12-17).
 2. Build the filter proxy and verify it against the sandbox `idea-test`.
-3. Licensing: the docs don't say whether local use with company accounts requires a specific Docker subscription.
+3. Licensing: the docs don't say whether local use requires a specific Docker subscription.
 
 ## 7. Implementation in the web UI (2026-12-17)
 

@@ -26,7 +26,7 @@ First public version.
 - Custom icons, status colors, agent icons, a notification banner and a status bar widget.
 - Warning when no credentials are stored yet for Codex or OpenCode.
 
-### Web UI (frozen)
+### Web UI
 
 - Local UI on `127.0.0.1` with a token, backed by sbx or running in demo mode.
 - Sandboxes from a folder or a repository, secrets global or per sandbox, domains, network log,

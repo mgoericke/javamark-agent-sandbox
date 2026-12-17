@@ -6,7 +6,7 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 
 - Please report **security vulnerabilities** as described in [SECURITY.md](SECURITY.md), not as an issue.
 - Please discuss larger changes in an issue first, so nobody works in vain.
-- The **web UI is frozen**: bug fixes are welcome, new features belong in the [IntelliJ plugin](intellij-plugin/).
+- The plugin and the web UI are two UIs for the same job. A new feature ideally lands in both.
 
 ## Development setup
 

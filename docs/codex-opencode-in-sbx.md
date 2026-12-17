@@ -38,7 +38,7 @@ Claude models need a real Anthropic API key.
 - `codex exec` (non-interactive), however, reports "Not logged in". Workaround: `CODEX_API_KEY=$OPENAI_API_KEY codex exec …`;
   the proxy replaces the placeholder. This matters if a UI ever starts Codex non-interactively.
 - Without a secret, Codex starts logged out. According to sbx, `codex login` (device code) works inside the sandbox, but the token
-  then lives **inside the container** and only applies to that sandbox. At work, an API key or `--oauth` on the host is the better choice.
+  then lives **inside the container** and only applies to that sandbox. An API key or `--oauth` on the host is the better choice.
 - sbx configures Codex with `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`. That is intended:
   the microVM is the boundary, and Codex' own sandbox would be redundant.
 - Domains: `api.openai.com`, `chatgpt.com` (model list at `/backend-api/codex/models`, even with an API key),

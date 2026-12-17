@@ -5,15 +5,18 @@
 ![IntelliJ](https://img.shields.io/badge/IntelliJ-2025.3%E2%80%932026.3-000?logo=intellijidea)
 ![macOS](https://img.shields.io/badge/macOS-tested-blue?logo=apple)
 ![Windows](https://img.shields.io/badge/Windows-untested-lightgrey?logo=windows)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
 
-**Start AI coding agents in isolated microVMs, right from IntelliJ.**
+**Configure and start sandboxes for AI coding agents with a few clicks, from IntelliJ or from your browser.**
 
 Claude Code, Codex and OpenCode each run in their own microVM. They see only the project folder you share,
 reach only the domains you allow, and never get to see your API keys. They still stay connected to your IDE:
 through a filtered MCP endpoint they can search, read inspections and refactor in IntelliJ, but they cannot
 open a terminal or start a run configuration on your host.
 
-You drive it from an **IntelliJ plugin**. If you don't use IntelliJ, there is a **web UI**.
+[Docker Sandboxes (`sbx`)](https://docs.docker.com/ai/sandboxes/) does the isolation. This project makes it
+comfortable: instead of a dozen CLI commands for sandboxes, secrets, domains and MCP, you get two UIs that do the
+same job. Pick the **IntelliJ plugin** if you work in IntelliJ, or the **web UI** for any other editor.
 
 <p align="center">
   <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ plugin: Agent Sandbox tool window with a running and a stopped sandbox" width="80%">
@@ -36,6 +39,18 @@ You drive it from an **IntelliJ plugin**. If you don't use IntelliJ, there is a 
   <img src="docs/images/plugin-secrets.png" alt="Plugin: secrets overview" width="49%">
 </p>
 
+**In the web UI:**
+
+- Create sandboxes from a local folder or a GitHub/GitLab repository, with a visible clone target
+- Start, stop and remove sandboxes, with ready-to-copy commands or one-click open in Terminal and IntelliJ
+- Secrets global or per sandbox, allowed domains, and a network log with one-click allow
+- Shows whether the filtered IDE access is registered, and warns about the unfiltered one
+
+<p>
+  <img src="docs/images/web-ui-sandboxen.jpg" alt="Web UI: sandbox overview" width="49%">
+  <img src="docs/images/web-ui-so-arbeitest-du.jpg" alt="Web UI: how to work with a sandbox" width="49%">
+</p>
+
 > The screenshots still show the German UI. They will be replaced with English ones.
 
 ## Why
@@ -43,12 +58,11 @@ You drive it from an **IntelliJ plugin**. If you don't use IntelliJ, there is a 
 | Approach | Problem |
 | --- | --- |
 | Dev containers | Share the Docker daemon, and usually credentials, with the host. Too porous for agents. |
-| A custom tool with firewall rules | Needs admin rights you don't get on a managed work laptop |
-| Plain sbx | Isolates well, but it is CLI-only, and its IDE integration passes all 90 IntelliJ tools through unfiltered |
+| Plain sbx | Isolates well, but everything is a CLI command, and its IDE integration passes all 90 IntelliJ tools through unfiltered |
 
-This repository builds on **Docker Sandboxes (`sbx`)** because it is often already approved in companies and
-runs without admin rights. On top of it come a UI that takes care of the configuration and an MCP filter
-that makes the IDE integration safe.
+This repository builds on **Docker Sandboxes (`sbx`)**: real microVMs, a proxy that keeps secrets out of the
+sandbox, and on macOS no admin rights needed. On top of it come two UIs that take care of the configuration and
+an MCP filter that makes the IDE integration safe.
 
 ## Architecture
 
@@ -57,7 +71,7 @@ flowchart LR
   subgraph Mac["Your Mac (regular user, no sudo)"]
     IJ["IntelliJ IDEA<br/>MCP server :64342<br/>(no auth, all tools)"]
     PL["Plugin “Agent Sandbox”<br/>tool window + MCP filter<br/>idea-safe :64480 (token)"]
-    UI["Web UI (optional)<br/>127.0.0.1 + token"]
+    UI["Web UI<br/>127.0.0.1 + token"]
     SBX["sbx daemon<br/>proxy · secrets · policy · MCP gateway"]
     PL -- "allowlist" --> IJ
     PL -- "sbx CLI" --> SBX
@@ -97,33 +111,32 @@ before you run them from the IDE.
 
 ## Quick start
 
-Requirements: macOS, Homebrew installed under your user, IntelliJ IDEA 2025.3 or newer.
-On Windows, install sbx with `winget install -h Docker.sbx` instead of step 1's Homebrew line (untested, see [Platforms](#platforms)).
+Requirements: macOS 14+ with Homebrew installed under your user. For the plugin: IntelliJ IDEA 2025.3 or newer.
+For the web UI: Node.js 22.18 or newer. On Windows, install sbx with `winget install -h Docker.sbx` instead of the
+Homebrew line (untested, see [Platforms](#platforms)).
+
+### 1. Set up sbx (once, no sudo)
 
 ```bash
-# 1. Install and set up sbx (once, no sudo)
 brew trust docker/tap && brew install --cask docker/tap/sbx
 sbx login
 sbx policy init balanced
 sbx settings set telemetry.disabled true && sbx daemon restart   # optional
-
-# 2. Store secrets, e.g. your Anthropic key
-sbx secret set anthropic
-
-# 3. Build the plugin (or download the ZIP from the releases)
-cd intellij-plugin && ./gradlew buildPlugin
+sbx secret set anthropic                                          # e.g. your Anthropic key
 ```
 
-4. In IntelliJ, install the ZIP via *Settings › Plugins › ⚙ › Install Plugin from Disk…*: either the
-   ready-made one from the [releases](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
-   or your own build from `intellij-plugin/build/distributions/`.
-5. Turn on the IDE's MCP server under *Settings › Tools › MCP Server*.
-6. In the **Agent Sandbox** tool window, register the filtered IDE access with sbx.
-7. Create a sandbox for the open project and start the agent in the terminal.
+### 2a. IntelliJ plugin
+
+1. Download the ZIP from the [releases](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest),
+   or build it yourself with `cd intellij-plugin && ./gradlew buildPlugin` (ZIP in `build/distributions/`).
+2. Install it via *Settings › Plugins › ⚙ › Install Plugin from Disk…*.
+3. Turn on the IDE's MCP server under *Settings › Tools › MCP Server*.
+4. In the **Agent Sandbox** tool window, register the filtered IDE access with sbx.
+5. Create a sandbox for the open project and start the agent in the terminal.
 
 Plugin details: [intellij-plugin/README.md](intellij-plugin/README.md).
 
-### Without IntelliJ: web UI
+### 2b. Web UI
 
 ```bash
 cd web-ui && npm install && npm start -- --backend sbx
@@ -131,10 +144,6 @@ cd web-ui && npm install && npm start -- --backend sbx
 
 Without `--backend sbx` it starts in demo mode with sample data. Details: [web-ui/README.md](web-ui/README.md).
 
-<p>
-  <img src="docs/images/web-ui-sandboxen.jpg" alt="Web UI: sandbox overview" width="49%">
-  <img src="docs/images/web-ui-so-arbeitest-du.jpg" alt="Web UI: how to work with a sandbox" width="49%">
-</p>
 <p>
   <img src="docs/images/web-ui-secrets.jpg" alt="Web UI: secrets global or per sandbox" width="49%">
   <img src="docs/images/web-ui-repo-auswahl.jpg" alt="Web UI: create a sandbox from a GitHub repository" width="49%">
@@ -168,11 +177,11 @@ right away, and the other way round.
 
 ## Repository layout
 
-| Folder | Contents | Status |
-| --- | --- | --- |
-| [`intellij-plugin/`](intellij-plugin/) | Tool window, sandbox management, MCP filter `idea-safe` (Kotlin, Gradle) | active, main UI |
-| [`web-ui/`](web-ui/) | Local web UI (Node/TypeScript, no runtime dependencies) | frozen, optional |
-| [`docs/`](docs/) | Background and research, see [docs/README.md](docs/README.md) | |
+| Folder | Contents |
+| --- | --- |
+| [`intellij-plugin/`](intellij-plugin/) | Tool window, sandbox management, MCP filter `idea-safe` (Kotlin, Gradle) |
+| [`web-ui/`](web-ui/) | Local web UI for any editor (Node/TypeScript, no runtime dependencies) |
+| [`docs/`](docs/) | Background and research, see [docs/README.md](docs/README.md) |
 
 ## Roadmap
 
@@ -186,3 +195,7 @@ right away, and the other way round.
 - [CONTRIBUTING.md](CONTRIBUTING.md): development setup, rules for changes
 - [CHANGELOG.md](CHANGELOG.md): changes per version
 - Plugin ZIPs: [GitHub releases](https://github.com/mgoericke/javamark-agent-sandbox/releases)
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 Mark Göricke.
