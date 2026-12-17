@@ -14,7 +14,9 @@ suchen, Inspections lesen und refactoren, aber kein Terminal und keine Run-Konfi
 
 Die Bedienung läuft über ein **IntelliJ-Plugin**. Wer kein IntelliJ nutzt, nimmt die **Web-UI**.
 
-<!-- Screenshot des Tool-Fensters folgt: docs/images/plugin-toolwindow.png -->
+<p align="center">
+  <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ-Plugin: Tool-Fenster Agent Sandbox mit laufender und gestoppter Sandbox" width="80%">
+</p>
 
 **Im IntelliJ-Plugin:**
 
@@ -23,6 +25,15 @@ Die Bedienung läuft über ein **IntelliJ-Plugin**. Wer kein IntelliJ nutzt, nim
 - Secrets global oder pro Sandbox, freigegebene Domains, Blockier-Log mit Freigabe per Klick
 - Repo von GitHub oder GitLab klonen und als Sandbox öffnen
 - Gefilterter IDE-Zugriff für Agents (`idea-safe`), auf den Projektordner der Sandbox beschränkt
+
+<p>
+  <img src="docs/images/plugin-neue-sandbox.png" alt="Plugin: Neue Sandbox für das offene Projekt anlegen" width="49%">
+  <img src="docs/images/plugin-secret-hinzufuegen.png" alt="Plugin: Secret global oder für eine Sandbox hinzufügen" width="49%">
+</p>
+<p>
+  <img src="docs/images/plugin-netzwerk.png" alt="Plugin: freigegebene Domains" width="49%">
+  <img src="docs/images/plugin-secrets.png" alt="Plugin: Secrets-Übersicht" width="49%">
+</p>
 
 ## Warum
 
