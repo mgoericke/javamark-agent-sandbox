@@ -9,6 +9,10 @@ versions follow [Semantic Versioning](https://semver.org/). The version number i
 
 - Docs, issue and PR templates and the web UI are now in English.
 
+### Kits
+
+- New folder `kits/` with a Java kit (JDK 17, 21 or 25, Maven, optional Gradle), usage guide and `sbxenv.yaml` examples.
+
 ## [0.6.0] – 2026-12-17
 
 First public version.
