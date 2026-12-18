@@ -121,7 +121,8 @@ before you run them from the IDE.
 
 Requirements: macOS 14+ with Homebrew installed under your user. For the plugin: IntelliJ IDEA 2025.3 or newer.
 For the web UI: Node.js 22.18 or newer. On Windows, install sbx with `winget install -h Docker.sbx` instead of the
-Homebrew line (untested, see [Platforms](#platforms)).
+Homebrew line (untested, see [Platforms](#platforms); if `sbx` is not found afterwards, see
+[docs/sbx-findings.md](docs/sbx-findings.md#windows-sbx-not-found-right-after-installing)).
 
 ### 1. Set up sbx (once, no sudo)
 

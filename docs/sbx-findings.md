@@ -19,6 +19,20 @@ As of 2026-12-17, verified on a Mac with sbx v0.57.0.
 - Telemetry goes to Docker by default; turn it off with `sbx settings set telemetry.disabled true && sbx daemon restart`.
 - Homebrew must be owned by your user (`/opt/homebrew` owned by you), otherwise installing needs admin rights.
 
+### Windows: `sbx` not found right after installing
+
+After `winget install -h Docker.sbx`, the PowerShell window you installed from may report that `sbx` is not
+recognized, and running `winget install` again only says the package is already installed. The install worked: sbx is
+installed per user (`%LOCALAPPDATA%\DockerSandboxes\bin\sbx.exe`) and adds that folder to your **user** PATH, but
+an open window doesn't pick up the change. This is more likely in a PowerShell started as administrator.
+
+Fix: open a new, normal PowerShell window (not as administrator) and run `sbx login` there. Or reload PATH in the
+current window:
+
+```powershell
+$env:Path = [Environment]::GetEnvironmentVariable("Path","User") + ";" + [Environment]::GetEnvironmentVariable("Path","Machine")
+```
+
 ## 2. Secrets
 
 - Built-in services: `sbx secret set anthropic|openai|github|google|mistral|...` (stored in the macOS keychain).
