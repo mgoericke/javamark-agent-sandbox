@@ -2,12 +2,19 @@ import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
+import { KIT_SETTING_KEYS, checkSettingKey, encodeSetting, kitArgFlags, readEnvFile, writeEnvFile } from "../kits.ts";
 import {
   UserError,
   type AgentType,
   type AllowedDomain,
   type BackendInfo,
   type CreateSandboxInput,
+  type EnvFile,
+  type EnvPlan,
+  type KitInfo,
+  type KitRef,
+  type KitSetting,
+  type KitSettingKey,
   type McpSettings,
   type McpToolGroup,
   type NetworkEvent,
@@ -65,6 +72,7 @@ const RULE_LABELS: Record<string, string> = {
 interface RunOptions {
   stdin?: string;
   timeoutMs?: number;
+  cwd?: string;
 }
 
 export class SbxBackend implements SandboxBackend {
@@ -83,7 +91,7 @@ export class SbxBackend implements SandboxBackend {
       const child = execFile(
         this.bin,
         [...args, "--no-input"],
-        { timeout: opts.timeoutMs ?? 60_000, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" } },
+        { timeout: opts.timeoutMs ?? 60_000, maxBuffer: 32 * 1024 * 1024, cwd: opts.cwd, env: { ...process.env, NO_COLOR: "1" } },
         (err, stdout, stderr) => {
           if (!err) return resolvePromise(stdout);
           if ((err as NodeJS.ErrnoException).code === "ENOENT") {
@@ -97,8 +105,8 @@ export class SbxBackend implements SandboxBackend {
     });
   }
 
-  private async json<T>(args: string[]): Promise<T> {
-    const out = await this.run([...args, "--json"]);
+  private async json<T>(args: string[], opts: RunOptions = {}): Promise<T> {
+    const out = await this.run([...args, "--json"], opts);
     try {
       return JSON.parse(out) as T;
     } catch {
@@ -150,7 +158,11 @@ export class SbxBackend implements SandboxBackend {
     // The MCP set is fixed at creation: attach IntelliJ only if it is registered.
     const mcp = (await this.mcpRegistered()) ? MCP_NAME : "none";
     // Secrets need no per-sandbox wiring: sbx injects global secrets in its proxy.
-    await this.run(["create", "--name", name, "--static-mcp", mcp, agent, projectPath], { timeoutMs: 10 * 60_000 });
+    const all = input.agentKit ? [input.agentKit, ...input.kits] : input.kits;
+    const kitFlags = [...input.kits.flatMap((k) => ["--kit", k.source]), ...(await kitArgFlags(all, (k) => this.inspectKit(k)))];
+    await this.run(["create", "--name", name, "--static-mcp", mcp, ...kitFlags, input.agentKit?.source ?? agent, projectPath], {
+      timeoutMs: 10 * 60_000,
+    });
     if (!input.startNow) await this.run(["stop", name]);
     return this.getSandbox(name);
   }
@@ -305,6 +317,51 @@ export class SbxBackend implements SandboxBackend {
     return events.sort((a, b) => b.time.localeCompare(a.time)).slice(0, limit);
   }
 
+  // ---------------------------------------------------------------- kits
+
+  async inspectKit(kit: KitRef): Promise<KitInfo> {
+    const args = Object.entries(kit.args).flatMap(([k, v]) => ["--kit-arg", `${k}=${v}`]);
+    const raw = await this.json<SbxKit>(["kit", "inspect", kit.source, ...args], { timeoutMs: 2 * 60_000 });
+    return toKitInfo(kit.source, raw);
+  }
+
+  async listKitSettings(): Promise<KitSetting[]> {
+    const rows = await this.json<KitSetting[]>(["settings", "ls"]);
+    // A setting this sbx version does not know is left out.
+    return KIT_SETTING_KEYS.flatMap((key) => rows.filter((r) => r.key === key))
+      .map(({ key, value, default: def, source, description }) => ({ key, value, default: def, source, description }));
+  }
+
+  async setKitSetting(key: KitSettingKey, value: unknown): Promise<KitSetting[]> {
+    await this.run(["settings", "set", checkSettingKey(key), encodeSetting(key, value)]);
+    return this.listKitSettings();
+  }
+
+  async resetKitSetting(key: KitSettingKey): Promise<KitSetting[]> {
+    await this.run(["settings", "unset", checkSettingKey(key)]);
+    return this.listKitSettings();
+  }
+
+  // ---------------------------------------------------------------- environment file
+
+  async readEnvFile(dir: string): Promise<EnvFile> {
+    return readEnvFile(await checkProjectPath(dir));
+  }
+
+  async writeEnvFile(dir: string, content: string, previous: string | null): Promise<EnvFile> {
+    return writeEnvFile(await checkProjectPath(dir), content, previous);
+  }
+
+  async planEnvFile(dir: string): Promise<EnvPlan> {
+    // Run in the folder instead of passing the path: only then sbx also applies the defaults in ~/.sbxenv.yaml.
+    const cwd = await checkProjectPath(dir);
+    try {
+      return { ok: true, text: (await this.run(["env", "plan"], { cwd })).trim() };
+    } catch (err) {
+      return { ok: false, text: (err as Error).message };
+    }
+  }
+
   // ---------------------------------------------------------------- IntelliJ MCP
 
   private async mcpServers(): Promise<string[]> {
@@ -410,6 +467,30 @@ interface SbxLogRow {
   last_seen: string;
 }
 
+export interface SbxKit {
+  name: string;
+  kind: string;
+  displayName?: string;
+  description?: string;
+  args?: Record<string, { default?: string; required?: boolean; description?: string; enum?: string[] }>;
+  permissions?: { network?: { allow?: string[] } };
+  setup?: { install?: { command: string; description?: string }[] };
+}
+
+export function toKitInfo(source: string, kit: SbxKit): KitInfo {
+  return {
+    source,
+    name: kit.name,
+    kind: kit.kind,
+    description: kit.description || kit.displayName || "",
+    domains: kit.permissions?.network?.allow ?? [],
+    installs: (kit.setup?.install ?? []).map((i) => i.description || i.command.slice(0, 200)),
+    args: Object.entries(kit.args ?? {}).map(([name, a]) => ({
+      name, default: a.default, required: Boolean(a.required), description: a.description, options: a.enum,
+    })),
+  };
+}
+
 function toSandbox(row: SbxListRow): Sandbox {
   const status = (["running", "stopped", "starting", "stopping"] as const).includes(row.status as never)
     ? (row.status as SandboxStatus)
@@ -431,7 +512,7 @@ function cliError(text: string): string {
   const err = lines.find((l) => l.startsWith("error:"))?.replace(/^error:\s*/, "");
   const hint = lines.find((l) => l.startsWith("try:"))?.replace(/^try:\s*/, "");
   const msg = err ?? lines.at(-1) ?? "sbx call failed";
-  return hint ? `${msg} (Tipp: ${hint})` : msg;
+  return hint ? `${msg} (Hint: ${hint})` : msg;
 }
 
 function checkName(name: string): string {
@@ -449,7 +530,7 @@ function checkHostPattern(host: string) {
 }
 
 /** Only real project folders: inside the home directory, never the home directory itself. */
-async function checkProjectPath(input: string): Promise<string> {
+export async function checkProjectPath(input: string): Promise<string> {
   if (!input) throw new UserError("Please choose a project folder");
   const home = homedir();
   const expanded = input === "~" ? home : input.startsWith("~/") ? resolve(home, input.slice(2)) : input;

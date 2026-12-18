@@ -77,6 +77,12 @@ export function accessGuide(backendId: string, s: Sandbox): AccessGuide {
   };
 }
 
+/** Creates (or joins) the sandbox of a project's sbxenv.yaml. sbx shows its plan there and asks before it applies it. */
+export function envRunCommand(dir: string): string {
+  if (/[\x00-\x1f]/.test(dir)) throw new UserError("Invalid folder name");
+  return `cd ${sh(dir)} && sbx env run`;
+}
+
 const osa = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /** Open a step's command on this Mac: Terminal for agent/shell, IntelliJ for the project. */
@@ -87,13 +93,26 @@ export async function launch(step: AccessStep, s: Sandbox): Promise<void> {
       await run("open", ["-a", process.env.AGENT_SANDBOX_IDE_APP || "IntelliJ IDEA", "--", s.projectPath]);
       return;
     }
-    const terminal = process.env.AGENT_SANDBOX_TERMINAL || "Terminal";
-    if (terminal.toLowerCase() === "ghostty") {
-      await run("open", ["-na", "Ghostty", "--args", "-e", ...step.command.split(" ")]);
-      return;
-    }
-    await run("osascript", ["-e", `tell application "Terminal" to do script ${osa(step.command)}`, "-e", 'tell application "Terminal" to activate']);
+    await openTerminal(step.command, step.command.split(" "));
   } catch (e: any) {
-    throw new UserError(`Could not open: ${String(e?.stderr || e?.message || e).trim().split("\n").pop()}`, 502);
+    throw openError(e);
   }
+}
+
+/** Open a terminal that runs `sbx env run` in [dir], an already checked project folder. */
+export async function launchEnv(dir: string): Promise<void> {
+  if (process.platform !== "darwin") throw new UserError("Opening directly only works on macOS so far. Please copy the command.", 501);
+  const command = envRunCommand(dir);
+  await openTerminal(command, ["sbx", "env", "run"], dir).catch((e) => { throw openError(e); });
+}
+
+const openError = (e: any) => new UserError(`Could not open: ${String(e?.stderr || e?.message || e).trim().split("\n").pop()}`, 502);
+
+/** Terminal.app types [command] into a shell; Ghostty runs [argv] directly, in [cwd] if given. */
+async function openTerminal(command: string, argv: string[], cwd?: string) {
+  if ((process.env.AGENT_SANDBOX_TERMINAL || "Terminal").toLowerCase() === "ghostty") {
+    await run("open", ["-na", "Ghostty", "--args", ...(cwd ? [`--working-directory=${cwd}`] : []), "-e", ...argv]);
+    return;
+  }
+  await run("osascript", ["-e", `tell application "Terminal" to do script ${osa(command)}`, "-e", 'tell application "Terminal" to activate']);
 }

@@ -3,15 +3,24 @@ package de.javamark.agentsandbox.toolwindow
 import com.intellij.openapi.project.Project
 import de.javamark.agentsandbox.msg
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.ValidationInfo
+import com.intellij.openapi.util.ThrowableComputable
+import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.COLUMNS_MEDIUM
 import com.intellij.ui.dsl.builder.bindItem
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
+import com.intellij.ui.dsl.builder.rows
 import com.intellij.ui.dsl.builder.toNullableProperty
+import de.javamark.agentsandbox.sbx.KitRef
+import de.javamark.agentsandbox.sbx.SbxKits
 import javax.swing.JComponent
+import javax.swing.JTextArea
+import javax.swing.JTextField
 
 enum class Agent(val sbxName: String, val label: String) {
     CLAUDE("claude", "Claude Code"),
@@ -21,10 +30,22 @@ enum class Agent(val sbxName: String, val label: String) {
     override fun toString() = label
 }
 
-data class NewSandboxSpec(var name: String, var agent: Agent, val workspace: String, var ideAccess: Boolean)
+data class NewSandboxSpec(
+    var name: String,
+    var agent: Agent,
+    val workspace: String,
+    var ideAccess: Boolean,
+    /** Add-on kits, one per line: source name=value … */
+    var kits: String = "",
+    /** Kit used instead of [agent], empty for the built-in one. */
+    var agentKit: String = "",
+) {
+    fun mixins(): List<KitRef> = SbxKits.parseLines(kits)
+    fun agentKitRef(): KitRef? = agentKit.takeIf { it.isNotBlank() }?.let(SbxKits::parseLine)
+}
 
 /** Creates a sandbox for the open project; the workspace is fixed to its folder. */
-class NewSandboxDialog(project: Project, private val spec: NewSandboxSpec, private val taken: Set<String>) :
+class NewSandboxDialog(private val project: Project, private val spec: NewSandboxSpec, private val taken: Set<String>) :
     DialogWrapper(project) {
 
     init {
@@ -45,9 +66,42 @@ class NewSandboxDialog(project: Project, private val spec: NewSandboxSpec, priva
             checkBox(msg("new.ide")).bindSelected(spec::ideAccess)
                 .comment(msg("new.ide.comment"))
         }
+        collapsibleGroup(msg("new.kits")) {
+            row(msg("new.kits.addons")) {
+                textArea().bindText(spec::kits).rows(3).align(AlignX.FILL)
+                    .applyToComponent { kitsArea = this }
+                    .validationOnApply { area -> kitProblem { SbxKits.parseLines(area.text) }?.let { error(it) } }
+                    .comment(msg("new.kits.addons.comment"))
+            }
+            row(msg("new.kits.agent")) {
+                textField().bindText(spec::agentKit).align(AlignX.FILL)
+                    .applyToComponent { agentKitField = this }
+                    .validationOnApply { field -> kitProblem { if (field.text.isNotBlank()) SbxKits.parseLine(field.text) }?.let { error(it) } }
+                    .comment(msg("new.kits.agent.comment"))
+            }
+            row { button(msg("new.kits.check")) { checkKits() } }
+        }
         row {
             comment(msg("new.note"))
         }
+    }
+
+    private lateinit var kitsArea: JTextArea
+    private lateinit var agentKitField: JTextField
+
+    private fun kitProblem(parse: () -> Unit): String? = runCatching(parse).exceptionOrNull()?.message
+
+    /** Asks sbx about the entered kits: what they are, open and run, and whether the kit settings allow them. */
+    private fun checkKits() {
+        val (agentKit, mixins) = runCatching {
+            agentKitField.text.takeIf { it.isNotBlank() }?.let(SbxKits::parseLine) to SbxKits.parseLines(kitsArea.text)
+        }.getOrElse { return Messages.showErrorDialog(contentPane, it.message ?: "", msg("kits.check.title")) }
+        if (agentKit == null && mixins.isEmpty()) return
+        val text = ProgressManager.getInstance().runProcessWithProgressSynchronously(
+            ThrowableComputable<String, RuntimeException> { KitsPanel.check(agentKit, mixins) },
+            msg("kits.checking"), false, project,
+        )
+        Messages.showInfoMessage(contentPane, text, msg("kits.check.title"))
     }
 
     private fun com.intellij.ui.layout.ValidationInfoBuilder.validateName(name: String): ValidationInfo? = when {

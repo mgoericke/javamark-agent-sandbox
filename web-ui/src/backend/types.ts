@@ -26,6 +26,58 @@ export interface CreateSandboxInput {
   /** Names of secrets to inject via the proxy. */
   secrets: string[];
   startNow: boolean;
+  /** Mixins to add to the agent. */
+  kits: KitRef[];
+  /** A workload kit to use instead of the built-in agent. */
+  agentKit?: KitRef;
+}
+
+export interface KitRef {
+  /** Registry reference, git+https://, git+ssh:// or absolute local path. */
+  source: string;
+  args: Record<string, string>;
+}
+
+export interface KitInfo {
+  source: string;
+  name: string;
+  /** "sandbox" is an agent (workload), "mixin" an add-on. */
+  kind: string;
+  description: string;
+  /** Domains the kit opens for the sandbox. */
+  domains: string[];
+  /** Commands the kit runs inside the sandbox when it is created. */
+  installs: string[];
+  args: { name: string; default?: string; required: boolean; description?: string; options?: string[] }[];
+}
+
+export type KitSettingKey =
+  | "kit.allowedSources"
+  | "kit.allowLocalKits"
+  | "kit.requireSignature"
+  | "kit.trustedSigners"
+  | "platform.images.registryMirror";
+
+export interface KitSetting {
+  key: KitSettingKey;
+  value: unknown;
+  default: unknown;
+  /** Where the value comes from, as sbx reports it; "default" if nothing is set. */
+  source: string;
+  description: string;
+}
+
+/** sbxenv.yaml in a project folder. */
+export interface EnvFile {
+  path: string;
+  exists: boolean;
+  content: string;
+}
+
+export interface EnvPlan {
+  ok: boolean;
+  /** Output of `sbx env plan`, or its error. */
+  text: string;
 }
 
 export interface SecretInfo {
@@ -104,6 +156,18 @@ export interface SandboxBackend {
   removeDomain(domain: string): Promise<void>;
 
   networkLog(opts: { limit: number; onlyBlocked: boolean }): Promise<NetworkEvent[]>;
+
+  /** Loads a kit without installing it; fails if the kit settings do not allow it. */
+  inspectKit(kit: KitRef): Promise<KitInfo>;
+  listKitSettings(): Promise<KitSetting[]>;
+  setKitSetting(key: KitSettingKey, value: unknown): Promise<KitSetting[]>;
+  resetKitSetting(key: KitSettingKey): Promise<KitSetting[]>;
+
+  readEnvFile(dir: string): Promise<EnvFile>;
+  /** previous: the content the edit started from, null if there was no file. */
+  writeEnvFile(dir: string, content: string, previous: string | null): Promise<EnvFile>;
+  /** Checks the saved file and shows what it would set up. Changes nothing. */
+  planEnvFile(dir: string): Promise<EnvPlan>;
 
   getMcpSettings(): Promise<McpSettings>;
   updateMcpSettings(patch: Partial<Pick<McpSettings, "enabled" | "ideEndpoint">> & {

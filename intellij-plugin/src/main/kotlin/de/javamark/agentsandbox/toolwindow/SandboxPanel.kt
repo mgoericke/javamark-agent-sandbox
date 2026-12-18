@@ -30,13 +30,13 @@ import de.javamark.agentsandbox.mcp.SafeMcpServer
 import de.javamark.agentsandbox.sbx.SbxCli
 import de.javamark.agentsandbox.sbx.SbxSandbox
 import de.javamark.agentsandbox.sbx.Repos
+import de.javamark.agentsandbox.sbx.SbxKits
 import de.javamark.agentsandbox.sbx.SbxPolicy
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import de.javamark.agentsandbox.settings.SandboxConfigurable
 import de.javamark.agentsandbox.settings.SandboxSettings
-import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 import java.awt.BorderLayout
 import java.nio.file.Path
 import java.text.SimpleDateFormat
@@ -182,15 +182,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     private fun openShell(sb: SbxSandbox) =
         terminal(msg("terminal.shell", sb.name), "${SbxCli.executable()} exec -it ${shellQuote(sb.name)} bash")
 
-    private fun terminal(tab: String, command: String) {
-        try {
-            val widget = TerminalToolWindowManager.getInstance(project)
-                .createShellWidget(project.basePath ?: System.getProperty("user.home"), tab, true, false)
-            widget.sendCommandToExecute(command)
-        } catch (e: Exception) {
-            notify(msg("terminal.failed", e.message ?: e.toString()), NotificationType.ERROR)
-        }
-    }
+    private fun terminal(tab: String, command: String) = Ui.terminal(project, tab, command)
 
     private fun cloneRepo() {
         val dlg = CloneRepoDialog(project)
@@ -232,7 +224,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                 }
                 val spec = NewSandboxSpec(NewSandboxDialog.suggestName(Path.of(workspace).fileName.toString(), taken), Agent.CLAUDE, workspace, true)
                 if (!NewSandboxDialog(project, spec, taken).showAndGet()) return@invokeLater
-                Ui.background(project, { AgentAccess.warning(spec.agent, SbxPolicy.listSecrets()) }) { warning ->
+                Ui.background(project, { if (spec.agentKit.isBlank()) AgentAccess.warning(spec.agent, SbxPolicy.listSecrets()) else null }) { warning ->
                     if (warning == null || confirmWithoutSecret(spec.agent, warning)) create(spec, workspace)
                 }
             }
@@ -271,7 +263,9 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
             val mcp = if (spec.ideAccess) ensureIdeAccessRegistered() else "none"
             val sbx = SbxCli.executable()
             // sbx run creates the sandbox and attaches to the agent, with visible progress.
-            val cmd = listOf(sbx, "run", "--name", spec.name, "--static-mcp", mcp, spec.agent.sbxName, workspace)
+            val kits = SbxKits.flags(spec.mixins(), spec.agentKitRef())
+            val agent = spec.agentKitRef()?.source ?: spec.agent.sbxName
+            val cmd = (listOf(sbx, "run", "--name", spec.name, "--static-mcp", mcp) + kits + listOf(agent, workspace))
                 .joinToString(" ") { shellQuote(it) }
             ApplicationManager.getApplication().invokeLater { terminal(msg("terminal.agent", spec.name), cmd) }
         }
@@ -382,7 +376,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     }
 
     companion object {
-        private fun shellQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
+        private fun shellQuote(s: String) = Ui.shellQuote(s)
 
         private fun <T> col(name: String, get: (T) -> String) = object : ColumnInfo<T, String>(name) {
             override fun valueOf(item: T): String = get(item)

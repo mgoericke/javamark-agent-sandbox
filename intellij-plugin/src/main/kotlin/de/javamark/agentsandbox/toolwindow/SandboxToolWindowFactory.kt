@@ -20,6 +20,7 @@ class SandboxToolWindowFactory : ToolWindowFactory, DumbAware {
             addContent(main)
             addContent(factory.createContent(secrets, msg("tab.secrets"), false))
             addContent(factory.createContent(network, msg("tab.network"), false))
+            addContent(factory.createContent(KitsPanel(project), msg("tab.kits"), false))
             addContent(factory.createContent(GuidePanel.create(), msg("tab.guide"), false))
         }
     }

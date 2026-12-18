@@ -22,6 +22,13 @@ function stubBackend(id: string, label: string, note: string): SandboxBackend {
     addDomain: todo("addDomain"),
     removeDomain: todo("removeDomain"),
     networkLog: todo("networkLog"),
+    inspectKit: todo("inspectKit"),
+    listKitSettings: todo("listKitSettings"),
+    setKitSetting: todo("setKitSetting"),
+    resetKitSetting: todo("resetKitSetting"),
+    readEnvFile: todo("readEnvFile"),
+    writeEnvFile: todo("writeEnvFile"),
+    planEnvFile: todo("planEnvFile"),
     getMcpSettings: todo("getMcpSettings"),
     updateMcpSettings: todo("updateMcpSettings"),
   };

@@ -51,6 +51,11 @@ Please give us time to ship a fix before you publish details.
   the sandbox. Other programs on your machine can still reach `127.0.0.1:64342` directly.
 - The unfiltered sbx entry `idea` would bypass the filter. The plugin and the web UI never attach it to a sandbox,
   and both offer to remove it.
+- **Kits** run code inside the sandbox and can open network access for it. Check a kit before you use it, and keep
+  `kit.allowedSources` short.
+- **`sbxenv.yaml` can run commands on the host** (lifecycle hooks, secret helpers). sbx mounts the file read-only only in
+  sandboxes created from it. In any other sandbox on that folder, the agent can change it. The plugin and the web UI
+  therefore never approve its plan themselves: sbx shows the plan in the terminal and asks.
 - Allowed domains are channels to the outside. An agent can send data to any allowed domain.
   Keep the allowlist short.
 - Placeholder secrets protect the value, not its use: an agent can put the placeholder into requests to the

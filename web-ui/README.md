@@ -38,6 +38,8 @@ deletes the file when it exits.
   the target folder is shown and can be changed. The repository list comes from the `gh` or `glab` CLI.
 - **Secrets:** global or for one sandbox only. Values go to sbx via stdin and are never read back.
 - **Allowed domains** and a **network log** (allow blocked requests with one click).
+- **Kits:** choose them for a new sandbox, check what they do, and set which sources are allowed.
+- **Environment file:** edit and check a project's `sbxenv.yaml`. Both are described in [docs/kits.md](../docs/kits.md).
 - **IntelliJ MCP:** shows whether the plugin's filtered `idea-safe` endpoint is registered, and warns about
   the unfiltered `idea` entry. The plugin manages what is allowed.
 
@@ -54,11 +56,12 @@ src/backend/mock.ts        demo backend with in-memory sample data
 src/backend/stub.ts        placeholder for agentbox
 src/backend/mcp-groups.ts  tool groups for the demo
 src/repos.ts               repositories as a project source (gh/glab, git clone on the host)
+src/kits.ts                kit references, kit settings, sbxenv.yaml
 src/access.ts              "How to work with it": commands and opening in Terminal/IntelliJ
 public/                    UI: HTML, CSS, one ES module, no build step
 ```
 
-`npm run typecheck` checks the types, `npm run build` builds into `dist/` (for a later `npx` start).
+`npm test` runs the tests, `npm run typecheck` checks the types, `npm run build` builds into `dist/` (for a later `npx` start).
 
 ## Security
 
@@ -68,3 +71,6 @@ public/                    UI: HTML, CSS, one ES module, no build step
 - Folder selection and clone targets only inside your home directory, no hidden folders as clone targets.
 - Repository URLs only as `https://` or `git@…`, nothing like `file://` or `ext::`.
 - Commands for the terminal and the IDE are built only from the name and path that sbx reports, never from browser input.
+  The one exception is the project folder of an environment file: it must be an existing folder in your home directory and is shell-quoted.
+- `sbxenv.yaml` is only read and written as a regular file, never through a link. Applying it always happens in the
+  terminal, where sbx shows its plan and asks.

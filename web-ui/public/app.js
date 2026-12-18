@@ -41,7 +41,7 @@ function toast(msg, isError = false) {
   el.textContent = msg;
   el.className = `show${isError ? " error" : ""}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.className = ""), 2800);
+  toastTimer = setTimeout(() => (el.className = ""), isError ? 9000 : 2800);
 }
 
 async function attempt(fn, okMsg) {
@@ -64,6 +64,48 @@ function since(iso) {
   return d === 1 ? "yesterday" : `${d} days ago`;
 }
 const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+const lines = (v) => String(v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+
+/** Looks up each kit in sbx and shows what it is, opens and runs. `wanted` is the kind that belongs in the field. */
+async function checkKits(entries, box) {
+  box.innerHTML = entries.length ? `<div class="hint">Checking…</div>` : `<div class="hint">No kits entered.</div>`;
+  const results = await Promise.all(entries.map(async ({ kit, wanted }) => {
+    try {
+      const k = await api("kits/inspect", { method: "POST", body: { kit } });
+      const wrong = wanted && k.kind !== wanted
+        ? (wanted === "mixin" ? "This is an agent kit. It belongs in the agent kit field." : "This is an add-on (mixin). It belongs in the add-on kits field.") : "";
+      return `<div class="kit">
+        <strong>${esc(k.name)}</strong> <span class="pill ${wrong ? "blocked" : "allowed"}">${k.kind === "mixin" ? "Add-on" : "Agent"}</span>
+        ${wrong ? `<p class="bad">${wrong}</p>` : ""}
+        <p>${esc(k.description)}</p>
+        ${k.domains.length ? `<p>Opens network access to: <span class="mono">${esc(k.domains.join(", "))}</span></p>` : ""}
+        ${k.installs.length ? `<p>Runs in the sandbox on creation: ${esc(k.installs.join("; "))}</p>` : ""}
+        ${k.args.length ? `<p>Arguments: ${k.args.map((a) => `<span class="mono" title="${esc(a.description ?? "")}">${esc(a.name)}${a.required ? " (required)" : a.default ? `=${esc(a.default)}` : ""}</span>`).join(", ")}</p>` : ""}
+      </div>`;
+    } catch (e) {
+      return `<div class="kit"><strong class="mono">${esc(kit)}</strong> <span class="pill blocked">Not usable</span><p class="bad">${esc(e.message)}</p></div>`;
+    }
+  }));
+  if (entries.length) box.innerHTML = results.join("");
+}
+
+/** Folder picker below an input; folders that do not exist yet fall back to the home directory. */
+async function openPicker(path, target, box) {
+  await attempt(async () => {
+    const d = await api(`folders${path ? `?path=${encodeURIComponent(path)}` : ""}`).catch((e) => (path ? api("folders") : Promise.reject(e)));
+    box.innerHTML = `<div class="picker">
+      <div class="picker-head"><span>${esc(d.path)}</span><span>${d.parent ? `<button type="button" data-go="${esc(d.parent)}">↑ Up</button>` : ""}<button type="button" class="primary" data-pick="${esc(d.path)}">Choose this folder</button></span></div>
+      ${d.folders.map((f) => `<button type="button" class="row" data-go="${esc(d.path + "/" + f)}">${esc(f)}</button>`).join("") || `<div class="empty">No subfolders</div>`}
+    </div>`;
+    box.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => openPicker(b.dataset.go, target, box)));
+    box.querySelector("[data-pick]").addEventListener("click", (e) => {
+      target.value = e.currentTarget.dataset.pick;
+      target.dispatchEvent(new Event("input"));
+      box.innerHTML = "";
+    });
+  });
+}
 
 // ---------- views ----------
 let pollTimer;
@@ -238,6 +280,16 @@ const views = {
           <div class="field"><span class="field-label">Secrets</span>
             <span class="hint">The sandbox automatically gets all global secrets${secrets.some((x) => x.scope === "global") ? ": " + secrets.filter((x) => x.scope === "global").map((x) => `<span class="mono">${esc(x.name)}</span>`).join(", ") : ""}. Add secrets for this sandbox only afterwards under "How to work with it".</span>
           </div>
+          <details class="field" id="kits">
+            <summary>Kits (optional)</summary>
+            <span class="hint">Kits add tools and configuration. They can only be chosen now, not changed later. Which sources are allowed is set under <a href="#/kits">Kits</a>.</span>
+            <label>Add-on kits <span class="hint">One per line: a registry reference, git+https://… or a local path (~/…), then arguments as name=value. Arguments are not for secrets.</span>
+              <textarea name="kits" rows="3" spellcheck="false" placeholder="docker.io/sbx/playwright:1.61.1"></textarea></label>
+            <label>Agent kit <span class="hint">Replaces the agent chosen above, e.g. with your own variant of it.</span>
+              <input type="text" name="agentKit" placeholder="docker.io/my-org/my-agent:1.0" spellcheck="false"></label>
+            <div><button type="button" id="check-kits">Check kits</button></div>
+            <div id="kit-results"></div>
+          </details>
           <span class="check"><input type="checkbox" name="startNow" checked> Start right away</span>
           <div><button class="primary" type="submit" id="submit">Create sandbox</button></div>
         </form>
@@ -303,26 +355,14 @@ const views = {
     form.name.addEventListener("input", updateTarget);
     form.cloneDir.addEventListener("input", updateTarget);
     form.repoUrl.addEventListener("input", updateTarget);
-    document.getElementById("browse-clone").addEventListener("click", () => openPicker(form.cloneDir.value || null, form.cloneDir, "clone-picker"));
+    document.getElementById("browse-clone").addEventListener("click", () => openPicker(form.cloneDir.value || null, form.cloneDir, document.getElementById("clone-picker")));
 
-    document.getElementById("browse").addEventListener("click", () => openPicker(pathInput.value || null));
-    async function openPicker(path, target = pathInput, boxId = "picker") {
-      const box = document.getElementById(boxId);
-      await attempt(async () => {
-        // A folder that does not exist yet (e.g. the workspace dir) falls back to the home directory.
-        const d = await api(`folders${path ? `?path=${encodeURIComponent(path)}` : ""}`).catch((e) => (path ? api("folders") : Promise.reject(e)));
-        box.innerHTML = `<div class="picker">
-          <div class="picker-head"><span>${esc(d.path)}</span><span>${d.parent ? `<button type="button" data-go="${esc(d.parent)}">↑ Up</button>` : ""}<button type="button" class="primary" data-pick="${esc(d.path)}">Choose this folder</button></span></div>
-          ${d.folders.map((f) => `<button type="button" class="row" data-go="${esc(d.path + "/" + f)}">${esc(f)}</button>`).join("") || `<div class="empty">No subfolders</div>`}
-        </div>`;
-        box.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => openPicker(b.dataset.go, target, boxId)));
-        box.querySelector("[data-pick]").addEventListener("click", (e) => {
-          target.value = e.currentTarget.dataset.pick;
-          target.dispatchEvent(new Event("input"));
-          box.innerHTML = "";
-        });
-      });
-    }
+    document.getElementById("browse").addEventListener("click", () => openPicker(pathInput.value || null, pathInput, document.getElementById("picker")));
+    const agentKit = () => form.agentKit.value.trim();
+    document.getElementById("check-kits").addEventListener("click", () => checkKits(
+      [...(agentKit() ? [{ kit: agentKit(), wanted: "sandbox" }] : []), ...lines(form.kits.value).map((kit) => ({ kit, wanted: "mixin" }))],
+      document.getElementById("kit-results"),
+    ));
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -345,10 +385,11 @@ const views = {
         } else if (!projectPath) {
           throw new Error("Please choose a project folder");
         }
+        btn.disabled = true;
         const created = await api("sandboxes", {
           method: "POST",
-          body: { agent: fd.get("agent"), projectPath, name: fd.get("name"), secrets: fd.getAll("secrets"), startNow: fd.get("startNow") === "on" },
-        });
+          body: { agent: fd.get("agent"), projectPath, name: fd.get("name"), secrets: fd.getAll("secrets"), startNow: fd.get("startNow") === "on", kits: lines(fd.get("kits")), agentKit: agentKit() },
+        }).finally(() => (btn.disabled = false));
         openGuide = created.id;
         location.hash = "#/sandboxes";
       }, "Sandbox created");
@@ -484,6 +525,142 @@ const views = {
       if (!confirm(`Allow ${b.dataset.allow} for all sandboxes?`)) return;
       attempt(() => api("domains", { method: "POST", body: { domain: b.dataset.allow, note: "allowed from the network log" } }), `${b.dataset.allow} allowed`);
     }));
+  },
+
+  async kits() {
+    const list = await api("kit-settings");
+    const get = (key) => list.find((x) => x.key === key);
+    const FIELDS = [
+      { key: "kit.allowedSources", label: "Allowed sources", hint: "One prefix per line, e.g. ghcr.io/my-org/ or github.com/my-org/. Kits from anywhere else are refused. * allows every remote source.",
+        input: (v) => `<textarea rows="4" spellcheck="false">${esc(v.join("\n"))}</textarea>`, read: (el) => lines(el.value),
+        warn: (v) => v.includes("*") && "This allows kits from any remote source. Kits run code in the sandbox and can open network access. Continue?" },
+      { key: "kit.allowLocalKits", label: "Allow local kits", hint: "Kits from folders and ZIP files on this computer.", bool: true },
+      { key: "kit.requireSignature", label: "Require a signature", hint: "Only kits signed by a trusted signer. sbx refuses all others.", bool: true,
+        warn: (v) => !v && "Kits will no longer need a trusted signature. Continue?" },
+      { key: "kit.trustedSigners", label: "Trusted signers", hint: "JSON list of {\"key\": \"/path/cosign.pub\"} or {\"identity\": \"…\", \"issuer\": \"…\"}. Only takes effect together with Require a signature.",
+        input: (v) => `<textarea rows="5" spellcheck="false">${esc(JSON.stringify(v, null, 2))}</textarea>`,
+        read: (el) => { try { return JSON.parse(el.value); } catch { throw new Error("Trusted signers: this is not valid JSON"); } } },
+      { key: "platform.images.registryMirror", label: "Registry mirror", hint: "Used instead of Docker Hub for images and kits, without https://. Empty means no mirror.",
+        input: (v) => `<input type="text" value="${esc(v)}" placeholder="registry.example.com/docker-remote" spellcheck="false">`, read: (el) => el.value.trim() },
+    ].filter((f) => get(f.key));
+
+    $view.innerHTML = `
+      <h1>Kits</h1>
+      <p class="lede">Kits add tools to a sandbox or bring a whole agent. These sbx settings decide which kits may be used. They apply to every sandbox you create, also from the command line.</p>
+      <div class="callout info">Teams that limit where kits may come from set the allowed sources here. If an administrator manages sbx, sbx refuses changes that go against their policy.</div>
+      <div class="panel">
+        ${FIELDS.map((f) => {
+          const s = get(f.key);
+          return `<form class="group" data-key="${esc(f.key)}">
+            <div class="group-main field">
+              <label>${f.label} <span class="hint">${esc(f.hint)}</span>${f.bool ? "" : f.input(s.value)}</label>
+              <div class="setting-foot">
+                ${f.bool ? "" : `<button type="submit">Save</button>`}
+                ${s.source === "default" ? `<span class="muted">sbx default</span>` : `<span class="tag">Set by: ${esc(s.source)}</span><button type="button" class="ghost" data-reset>Reset to default</button>`}
+                <span class="mono muted push">${esc(f.key)}</span>
+              </div>
+            </div>
+            ${f.bool ? `<label class="toggle"><input type="checkbox" aria-label="${f.label}" ${s.value ? "checked" : ""}><span></span></label>` : ""}
+          </form>`;
+        }).join("")}
+      </div>
+      <div class="panel"><div class="panel-body">
+        <h2>Check a kit</h2>
+        <form class="inline" id="check"><input type="text" name="kit" placeholder="docker.io/sbx/playwright:1.61.1" required spellcheck="false" aria-label="Kit"><button type="submit">Check</button></form>
+        <div id="check-result"></div>
+      </div></div>`;
+
+    for (const f of FIELDS) {
+      const form = $view.querySelector(`[data-key="${f.key}"]`);
+      const path = `kit-settings/${encodeURIComponent(f.key)}`;
+      const reset = () => attempt(async () => { await api(path, { method: "DELETE" }); await views.kits(); }, "Reset to the sbx default");
+      const save = (value) => {
+        const warning = f.warn?.(value);
+        if (warning && !confirm(warning)) return views.kits();
+        // An empty mirror is the default; sbx has no other way to say "none".
+        if (value === "") return reset();
+        // Redraw after a refused switch, so that it shows the real state again.
+        return attempt(async () => {
+          try { await api(path, { method: "PUT", body: { value } }); } catch (e) { if (f.bool) await views.kits(); throw e; }
+          await views.kits();
+        }, "Saved");
+      };
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!f.bool) attempt(async () => { await save(f.read(form.querySelector("textarea, input"))); });
+      });
+      if (f.bool) form.querySelector("input").addEventListener("change", (e) => save(e.target.checked));
+      form.querySelector("[data-reset]")?.addEventListener("click", reset);
+    }
+    document.getElementById("check").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const box = document.getElementById("check-result");
+      const kit = e.target.kit.value.trim();
+      checkKits([{ kit }], box);
+    });
+  },
+
+  async env() {
+    const start = sessionStorage.getItem("envDir") ?? "";
+    $view.innerHTML = `
+      <h1>Environment file</h1>
+      <p class="lede">A <span class="mono">sbxenv.yaml</span> in the project folder describes its sandbox: agent, kits, extra folders, ports. Commit it, and everyone on the project gets the same sandbox.</p>
+      <div class="panel"><div class="panel-body">
+        <form class="field" id="open"><span class="field-label">Project folder</span>
+          <div class="inline"><input type="text" name="dir" value="${esc(start)}" placeholder="~/projects/…" aria-label="Project folder" required><button type="button" id="browse">Browse</button><button class="primary" type="submit">Open</button></div>
+          <div id="picker"></div>
+        </form>
+      </div></div>
+      <div id="editor"></div>`;
+    const form = document.getElementById("open");
+    document.getElementById("browse").addEventListener("click", () => openPicker(form.dir.value || null, form.dir, document.getElementById("picker")));
+    const load = () => attempt(async () => {
+      const dir = form.dir.value.trim();
+      showEditor(dir, await api(`env-file?dir=${encodeURIComponent(dir)}`));
+      sessionStorage.setItem("envDir", dir);
+    });
+    form.addEventListener("submit", (e) => { e.preventDefault(); load(); });
+
+    function showEditor(dir, file) {
+      let saved = file.exists ? file.content : null;
+      document.getElementById("editor").innerHTML = `
+        <div class="callout"><strong>This file can run commands on your computer.</strong> Its <span class="mono">lifecycle</span> section and some secrets
+          run outside the sandbox. An agent that can write to the folder can also change the file. Read the plan before you confirm it in the terminal.</div>
+        <div class="panel"><div class="panel-body field">
+          <span class="mono muted">${esc(file.path)}${file.exists ? "" : " (new)"}</span>
+          <textarea id="content" class="code" rows="20" spellcheck="false" aria-label="sbxenv.yaml">${esc(file.exists ? file.content : file.template)}</textarea>
+          <div class="inline"><button type="button" class="primary" id="save">Save and check</button><button type="button" id="reload">Reload</button></div>
+          <pre id="plan" class="plan" hidden></pre>
+        </div></div>
+        <div class="panel" id="apply" ${file.exists ? "" : "hidden"}><div class="panel-body field">
+          <h2>Create or start the sandbox</h2>
+          <span class="hint">sbx shows the plan and asks before it applies it. Changes to the file only take effect when the sandbox is created again.</span>
+          <div class="cmd"><code>${esc(file.command)}</code><button type="button" id="copy">Copy</button><button type="button" class="primary" id="run">Open in Terminal</button></div>
+        </div></div>`;
+      const content = document.getElementById("content");
+      document.getElementById("save").addEventListener("click", () => attempt(async () => {
+        const f = await api("env-file", { method: "PUT", body: { dir, content: content.value, previous: saved } });
+        saved = f.content;
+        const plan = await api("env-file/plan", { method: "POST", body: { dir } });
+        const box = document.getElementById("plan");
+        box.hidden = false;
+        box.classList.toggle("bad", !plan.ok);
+        box.textContent = plan.text;
+        document.getElementById("apply").hidden = !plan.ok;
+        toast(plan.ok ? "Saved. sbx accepts the file." : "Saved, but sbx reports a problem.", !plan.ok);
+      }));
+      document.getElementById("reload").addEventListener("click", () => {
+        if (content.value !== (saved ?? file.template) && !confirm("Discard your changes?")) return;
+        load();
+      });
+      document.getElementById("copy").addEventListener("click", () => attempt(() => navigator.clipboard.writeText(file.command), "Copied"));
+      document.getElementById("run").addEventListener("click", () => attempt(async () => {
+        if (content.value !== saved) throw new Error("Save your changes first");
+        const r = await api("env-file/open", { method: "POST", body: { dir } });
+        toast(r.demo ? "Demo: nothing was opened" : "Opened in Terminal");
+      }));
+    }
+    if (start) await load();
   },
 
   async mcp() {

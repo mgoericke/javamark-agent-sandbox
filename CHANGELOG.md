@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/). The version number i
 
 ## [Unreleased]
 
+### Added
+
+- **Kits** in the plugin and the web UI: choose add-on kits, or an agent kit instead of the built-in agent, when you
+  create a sandbox. "Check kits" shows what a kit is, which domains it opens and what it runs.
+- View and change the sbx settings that decide which kits are allowed: allowed sources, local kits, signatures,
+  trusted signers and the registry mirror.
+- Create, edit and check a project's `sbxenv.yaml`, and create its sandbox in the terminal.
+
 ### Changed
 
 - Docs, issue and PR templates and the web UI are now in English.

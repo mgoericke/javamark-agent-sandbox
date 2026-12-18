@@ -83,6 +83,7 @@ needed. Details: [web-ui/README.md](web-ui/README.md).
 - Secrets global or per sandbox, allowed domains, a block log with one-click allow
 - Clone a repository from GitHub or GitLab and open it as a sandbox
 - Filtered IDE access for agents (`idea-safe`), limited to the sandbox's project folder
+- [Kits](docs/kits.md): add tools to a sandbox, control which sources are allowed, maintain the project's `sbxenv.yaml`
 
 <p>
   <img src="docs/images/plugin-neue-sandbox.png" alt="Plugin: create a sandbox for the open project" width="49%">
@@ -99,6 +100,7 @@ needed. Details: [web-ui/README.md](web-ui/README.md).
 - Start, stop and remove sandboxes, with ready-to-copy commands or one-click open in Terminal and IntelliJ
 - Secrets global or per sandbox, allowed domains, and a network log with one-click allow
 - Shows whether the filtered IDE access is registered, and warns about the unfiltered one
+- [Kits](docs/kits.md), the same as in the plugin
 
 <p>
   <img src="docs/images/web-ui-sandboxen.jpg" alt="Web UI: sandbox overview" width="49%">

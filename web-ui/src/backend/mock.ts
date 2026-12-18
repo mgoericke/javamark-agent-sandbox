@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { defaultMcpGroups } from "./mcp-groups.ts";
+import { encodeSetting } from "../kits.ts";
 import {
   UserError,
   type AllowedDomain,
   type BackendInfo,
   type CreateSandboxInput,
+  type EnvFile,
+  type EnvPlan,
+  type KitInfo,
+  type KitRef,
+  type KitSetting,
+  type KitSettingKey,
   type McpSettings,
   type NetworkEvent,
   type Sandbox,
@@ -26,6 +33,14 @@ export class MockBackend implements SandboxBackend {
   private secrets = new Map<string, { value: string; info: SecretInfo }>();
   private domains = new Map<string, AllowedDomain>();
   private events: NetworkEvent[] = [];
+  private envFiles = new Map<string, string>();
+  private kitSettings: KitSetting[] = ([
+    ["kit.allowedSources", ["docker.io/", "dhi.io/"], "Allowed kit source prefixes."],
+    ["kit.allowLocalKits", true, "Allow kits from local directories or ZIP files."],
+    ["kit.requireSignature", false, "Require a valid signature from a trusted signer."],
+    ["kit.trustedSigners", [{ identityRegexp: "^.*@docker\\.com$", issuer: "https://accounts.google.com" }], "Trusted signer policies."],
+    ["platform.images.registryMirror", "", "Registry mirror for images from Docker Hub."],
+  ] as [KitSettingKey, unknown, string][]).map(([key, value, description]) => ({ key, value, default: value, source: "default", description }));
   private mcp: McpSettings = {
     enabled: true,
     ideEndpoint: "http://host.docker.internal:64342/sse",
@@ -179,6 +194,57 @@ export class MockBackend implements SandboxBackend {
 
   async networkLog({ limit, onlyBlocked }: { limit: number; onlyBlocked: boolean }) {
     return this.events.filter((e) => !onlyBlocked || e.action === "blocked").slice(0, limit);
+  }
+
+  async inspectKit(kit: KitRef): Promise<KitInfo> {
+    const mixin = !/\/(claude|codex|opencode)(:|$)/.test(kit.source);
+    return {
+      source: kit.source,
+      name: kit.source.split("/").pop()!.replace(/[:@#].*$/, ""),
+      kind: mixin ? "mixin" : "sandbox",
+      description: "Sample kit of the demo backend",
+      domains: mixin ? ["cdn.example.com"] : [],
+      installs: mixin ? ["Install the sample tool"] : [],
+      args: [{ name: "version", default: "latest", required: false }],
+    };
+  }
+
+  async listKitSettings() {
+    return this.kitSettings;
+  }
+
+  private changeKitSetting(key: KitSettingKey, change: (s: KitSetting) => void) {
+    const s = this.kitSettings.find((x) => x.key === key);
+    if (!s) throw new UserError(`Unknown kit setting "${key}"`, 404);
+    change(s);
+    return this.kitSettings;
+  }
+
+  async setKitSetting(key: KitSettingKey, value: unknown) {
+    encodeSetting(key, value);
+    return this.changeKitSetting(key, (s) => { s.value = value; s.source = "override"; });
+  }
+
+  async resetKitSetting(key: KitSettingKey) {
+    return this.changeKitSetting(key, (s) => { s.value = s.default; s.source = "default"; });
+  }
+
+  async readEnvFile(dir: string): Promise<EnvFile> {
+    if (!dir) throw new UserError("Please choose a project folder");
+    const content = this.envFiles.get(dir);
+    return { path: `${dir}/sbxenv.yaml`, exists: content !== undefined, content: content ?? "" };
+  }
+
+  async writeEnvFile(dir: string, content: string, previous: string | null) {
+    const now = await this.readEnvFile(dir);
+    if ((now.exists ? now.content : null) !== previous) throw new UserError(`${now.path} was changed in the meantime. Reload it first.`, 409);
+    this.envFiles.set(dir, content);
+    return this.readEnvFile(dir);
+  }
+
+  async planEnvFile(dir: string): Promise<EnvPlan> {
+    const f = await this.readEnvFile(dir);
+    return f.exists ? { ok: true, text: `ENVIRONMENT\n  File:  ${f.path}\n\n(demo: nothing is checked)` } : { ok: false, text: "No environment file" };
   }
 
   async getMcpSettings() {

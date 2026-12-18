@@ -2,11 +2,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readFile, readdir } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import { homedir } from "node:os";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { accessGuide, launch, type StepId } from "./access.ts";
+import { accessGuide, envRunCommand, launch, launchEnv, type StepId } from "./access.ts";
+import { checkSettingKey, envTemplate, parseKitLine, parseKitLines } from "./kits.ts";
 import { WORKSPACE_DIR, displayPath, createGitRepoService, createMockRepoService, type RepoHost, type RepoService } from "./repos.ts";
-import { NotImplementedError, UserError, type AgentType, type SandboxBackend } from "./backend/types.ts";
+import { NotImplementedError, UserError, type AgentType, type EnvFile, type SandboxBackend } from "./backend/types.ts";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../public/", import.meta.url));
 const MIME: Record<string, string> = {
@@ -81,6 +82,13 @@ export function startServer({ backend, token, port }: ServerOptions) {
     return s;
   }
 
+  /** Adds the command that applies the file, and a template while there is none. */
+  async function envFileView(file: EnvFile) {
+    const dir = dirname(file.path);
+    const name = basename(dir).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "sandbox";
+    return { ...file, command: envRunCommand(dir), template: file.exists ? undefined : envTemplate(name, "claude") };
+  }
+
   async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     const auth = req.headers.authorization ?? "";
     if (!auth.startsWith("Bearer ") || !sameToken(auth.slice(7), token)) return send(res, 401, { error: "Not signed in" });
@@ -104,6 +112,8 @@ export function startServer({ backend, token, port }: ServerOptions) {
           projectPath: String(b.projectPath ?? "").trim(),
           secrets: Array.isArray(b.secrets) ? b.secrets.map(String) : [],
           startNow: Boolean(b.startNow),
+          kits: parseKitLines(b.kits),
+          agentKit: b.agentKit ? parseKitLine(String(b.agentKit)) : undefined,
         }));
       }
       case "POST sandboxes/:id/start":
@@ -153,6 +163,35 @@ export function startServer({ backend, token, port }: ServerOptions) {
       case "GET network-log": {
         const limit = Math.min(Number(url.searchParams.get("limit")) || 200, 1000);
         return send(res, 200, await backend.networkLog({ limit, onlyBlocked: url.searchParams.get("blocked") === "1" }));
+      }
+
+      case "POST kits/:id": {
+        if (id !== "inspect") break;
+        return send(res, 200, await backend.inspectKit(parseKitLine(String((await readJson(req)).kit ?? ""))));
+      }
+      case "GET kit-settings":
+        return send(res, 200, await backend.listKitSettings());
+      case "PUT kit-settings/:id":
+        return send(res, 200, await backend.setKitSetting(checkSettingKey(id!), (await readJson(req)).value));
+      case "DELETE kit-settings/:id":
+        return send(res, 200, await backend.resetKitSetting(checkSettingKey(id!)));
+
+      case "GET env-file":
+        return send(res, 200, await envFileView(await backend.readEnvFile(url.searchParams.get("dir") ?? "")));
+      case "PUT env-file": {
+        const b = await readJson(req);
+        const previous = typeof b.previous === "string" ? b.previous : null;
+        return send(res, 200, await envFileView(await backend.writeEnvFile(String(b.dir ?? ""), String(b.content ?? ""), previous)));
+      }
+      case "POST env-file/:id": {
+        const dir = String((await readJson(req)).dir ?? "");
+        if (id === "plan") return send(res, 200, await backend.planEnvFile(dir));
+        if (id !== "open") break;
+        const file = await backend.readEnvFile(dir);
+        if (!file.exists) throw new UserError("Save the environment file first");
+        if ((await backend.info()).id === "mock") return send(res, 200, { opened: false, demo: true });
+        await launchEnv(dirname(file.path));
+        return send(res, 200, { opened: true });
       }
 
       case "GET mcp":
