@@ -26,6 +26,52 @@ sbx does the isolation. This project makes it comfortable: instead of a dozen CL
 secrets, domains and MCP, you get an **IntelliJ plugin**
 that sets everything up with a few clicks. Not using IntelliJ? The **web UI** does the same job from your browser.
 
+## Quick start
+
+Takes about five minutes. You need [Docker Sandboxes (sbx)](https://docs.docker.com/ai/sandboxes/) and either
+IntelliJ IDEA 2025.3+ or Node.js 22.18+.
+
+**1. Install sbx** (once, no admin rights)
+
+macOS 14+ (Homebrew installed under your user):
+
+```bash
+brew trust docker/tap && brew install --cask docker/tap/sbx
+```
+
+Windows 11 (not tested by me yet):
+
+```powershell
+winget install -h Docker.sbx
+```
+
+On Windows, open a new, normal PowerShell window afterwards, otherwise `sbx` is not found
+([details](docs/sbx-findings.md#windows-sbx-not-found-right-after-installing)).
+
+**2. Log in and pick a network policy**
+
+```bash
+sbx login
+sbx policy init balanced
+sbx secret set anthropic                                          # optional: your Anthropic key
+sbx settings set telemetry.disabled true && sbx daemon restart   # optional: no telemetry to Docker
+```
+
+**3a. In IntelliJ:** download the plugin ZIP from the [latest release](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
+and install it via *Settings › Plugins › ⚙ › Install Plugin from Disk…*. Open the **Agent Sandbox** tool window and
+click **New sandbox for this project**. For filtered IDE access, turn on *Settings › Tools › MCP Server* and click
+**Register IDE access in sbx** once. Details: [intellij-plugin/README.md](intellij-plugin/README.md).
+
+**3b. Or in the browser:**
+
+```bash
+git clone https://github.com/mgoericke/javamark-agent-sandbox.git
+cd javamark-agent-sandbox/web-ui && npm install && npm start -- --backend sbx
+```
+
+Want to look around first? Leave out `--backend sbx` and the web UI starts in demo mode with sample data, no sbx
+needed. Details: [web-ui/README.md](web-ui/README.md).
+
 <p align="center">
   <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ plugin: Agent Sandbox tool window with a running and a stopped sandbox" width="80%">
 </p>
@@ -58,6 +104,12 @@ that sets everything up with a few clicks. Not using IntelliJ? The **web UI** do
   <img src="docs/images/web-ui-sandboxen.jpg" alt="Web UI: sandbox overview" width="49%">
   <img src="docs/images/web-ui-so-arbeitest-du.jpg" alt="Web UI: how to work with a sandbox" width="49%">
 </p>
+
+<p>
+  <img src="docs/images/web-ui-secrets.jpg" alt="Web UI: secrets global or per sandbox" width="49%">
+  <img src="docs/images/web-ui-repo-auswahl.jpg" alt="Web UI: create a sandbox from a GitHub repository" width="49%">
+</p>
+
 
 > The screenshots still show the German UI. They will be replaced with English ones.
 
@@ -116,47 +168,6 @@ flowchart LR
 **Limits:** The IDE itself runs outside the sandbox with your permissions. Whatever you run in IntelliJ,
 such as a Gradle build with scripts the agent changed, runs on your host. Review changes to build files
 before you run them from the IDE.
-
-## Quick start
-
-Requirements: macOS 14+ with Homebrew installed under your user. For the plugin: IntelliJ IDEA 2025.3 or newer.
-For the web UI: Node.js 22.18 or newer. On Windows, install sbx with `winget install -h Docker.sbx` instead of the
-Homebrew line (untested, see [Platforms](#platforms); if `sbx` is not found afterwards, see
-[docs/sbx-findings.md](docs/sbx-findings.md#windows-sbx-not-found-right-after-installing)).
-
-### 1. Set up sbx (once, no sudo)
-
-```bash
-brew trust docker/tap && brew install --cask docker/tap/sbx
-sbx login
-sbx policy init balanced
-sbx settings set telemetry.disabled true && sbx daemon restart   # optional
-sbx secret set anthropic                                          # e.g. your Anthropic key
-```
-
-### 2a. IntelliJ plugin
-
-1. Download the ZIP from the [releases](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest),
-   or build it yourself with `cd intellij-plugin && ./gradlew buildPlugin` (ZIP in `build/distributions/`).
-2. Install it via *Settings › Plugins › ⚙ › Install Plugin from Disk…*.
-3. Turn on the IDE's MCP server under *Settings › Tools › MCP Server*.
-4. In the **Agent Sandbox** tool window, register the filtered IDE access with sbx.
-5. Create a sandbox for the open project and start the agent in the terminal.
-
-Plugin details: [intellij-plugin/README.md](intellij-plugin/README.md).
-
-### 2b. Web UI
-
-```bash
-cd web-ui && npm install && npm start -- --backend sbx
-```
-
-Without `--backend sbx` it starts in demo mode with sample data. Details: [web-ui/README.md](web-ui/README.md).
-
-<p>
-  <img src="docs/images/web-ui-secrets.jpg" alt="Web UI: secrets global or per sandbox" width="49%">
-  <img src="docs/images/web-ui-repo-auswahl.jpg" alt="Web UI: create a sandbox from a GitHub repository" width="49%">
-</p>
 
 ## Platforms
 
