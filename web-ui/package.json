@@ -12,6 +12,7 @@
     "dev": "node --watch src/cli.ts --no-open",
     "start": "node src/cli.ts",
     "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepack": "npm run build"
   },

@@ -8,6 +8,8 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.util.ui.ColumnInfo
+import de.javamark.agentsandbox.msg
+import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 import javax.swing.Icon
 
 /** Small helpers shared by the tool window tabs. */
@@ -26,6 +28,19 @@ internal object Ui {
     fun notify(project: Project, text: String, type: NotificationType) =
         NotificationGroupManager.getInstance().getNotificationGroup("Agent Sandbox")
             .createNotification(text, type).notify(project)
+
+    fun shellQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
+    /** Opens a terminal tab in the project folder and runs [command] there. */
+    fun terminal(project: Project, tab: String, command: String) {
+        try {
+            TerminalToolWindowManager.getInstance(project)
+                .createShellWidget(project.basePath ?: System.getProperty("user.home"), tab, true, false)
+                .sendCommandToExecute(command)
+        } catch (e: Exception) {
+            notify(project, msg("terminal.failed", e.message ?: e.toString()), NotificationType.ERROR)
+        }
+    }
 
     /** Runs [work] off the UI thread, then [done] on it; errors become a notification. */
     fun <T> background(project: Project, work: () -> T, done: (T) -> Unit) {

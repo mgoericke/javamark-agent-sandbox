@@ -37,9 +37,9 @@ object SbxCli {
         throw SbxException(msg("sbx.notFound"))
     }
 
-    fun run(args: List<String>, stdin: String? = null, timeoutSec: Long = 60): String {
+    fun run(args: List<String>, stdin: String? = null, timeoutSec: Long = 60, cwd: Path? = null): String {
         val cmd = listOf(executable()) + args
-        val proc = ProcessBuilder(cmd).redirectErrorStream(false).start()
+        val proc = ProcessBuilder(cmd).directory(cwd?.toFile()).redirectErrorStream(false).start()
         proc.outputStream.use { out -> if (stdin != null) out.write(stdin.toByteArray()) }
         var stderr = ""
         val errReader = Thread { stderr = proc.errorStream.bufferedReader().readText() }.apply { isDaemon = true; start() }

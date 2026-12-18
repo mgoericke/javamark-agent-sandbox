@@ -30,6 +30,7 @@ More in [intellij-plugin/README.md](intellij-plugin/README.md).
 cd web-ui
 npm install
 npm run typecheck
+npm test
 npm start               # demo mode with sample data; add -- --backend sbx to use real sbx
 ```
 

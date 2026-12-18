@@ -13,6 +13,7 @@ program, token or browser.
 | **Sandboxes** | All sandboxes with agent icon and colored status; the ones for the open project come first. **+** creates a sandbox for this project (name, agent, filtered IDE access) and starts the agent in the IntelliJ terminal. Also: agent in terminal, shell in sandbox, start, stop, delete (the project folder stays), clone repo. Below the list is the log of all IDE calls from sandboxes. |
 | **Secrets** | Secrets, global or per sandbox. Either sbx services (`github`, `anthropic`, `openai`, …) or custom variables such as `NEXUS_TOKEN`, which the proxy sends only to the listed hosts. The sandbox only sees placeholders. |
 | **Network** | Allowed domains and the log of requests. You can allow a blocked host with one click. Entries are checked: a host needs a dot or a port, and URLs and paths are rejected. |
+| **Kits** | Which kits sbx accepts (allowed sources, local kits, signatures, registry mirror), checking a kit, and the project's `sbxenv.yaml`. Kits for a new sandbox are chosen in the **+** dialog. See [docs/kits.md](../docs/kits.md). |
 | **Guide** | How to work with a sandbox, and what the agent may do. |
 
 Also:
@@ -57,8 +58,8 @@ Settings: *Settings › Tools › Agent Sandbox* (port, name in sbx, address of 
 - All user-facing text is in `src/main/resources/messages/AgentSandboxBundle.properties`; the Guide tab is
   `src/main/resources/guide/guide.html`. Messages returned to agents over MCP are English text in the code.
 - `./gradlew test` checks the filter logic (allowlist, paths, symlinks, missing sandbox identity), repo addresses, target
-  folders, host validation and the access warnings.
-- `SBX_LIVE=1 ./gradlew test` also reads secrets, domains and the log from the real sbx; `SBX_LIVE_WRITE=1` creates a test
+  folders, host validation, kit references and settings, and the access warnings.
+- `SBX_LIVE=1 ./gradlew test` also reads secrets, domains, the log and kits from the real sbx; `SBX_LIVE_WRITE=1` creates a test
   domain and a test secret and removes them again.
 - `./gradlew runIde -PopenProject=/path` starts a test IDE with the plugin.
 - `./gradlew buildPlugin -PlocalIdePath=` builds against IntelliJ 2025.3 like the CI does (downloaded once).
