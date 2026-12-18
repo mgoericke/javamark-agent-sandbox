@@ -1,0 +1,50 @@
+
+ENVIRONMENT
+  Name:  web-app
+  File:  /w/app/sbxenv.yaml
+
+SANDBOX
+  ~ web-app — applies on the next create
+      agent: claude
+      sandboxOptions.memory: 4g
+
+KITS
+  + /w/kits/java — waits for the next create
+      args.jdk: 21
+
+WORKSPACES
+  ! /w/extra — present, not recorded as applied, needs your approval
+      target: /workspace/x
+      readOnly: true
+
+ENV
+  + A
+      value: 1
+
+SECRETS
+  + github — waits for the next create
+      command: echo dummy
+      workdir: fresh host temporary directory
+
+MCP SERVERS
+  + remote
+      url: https://mcp.example.com/mcp
+
+PORTS
+  + 8080/tcp4 — waits for the next create
+      host: ephemeral
+  + 8081/tcp4 — waits for the next create
+      host: 18099
+
+LIFECYCLE
+  + initialize: echo a — b
+      workdir: /w/app
+      name: N
+      envFiles[0]: /w/app/sbxenv.yaml
+  + postCreate: echo post — waits for the next create
+      workdir: /w/app
+      envFiles[0]: /w/app/sbxenv.yaml
+
+  9 to add · 1 to change · 0 to destroy · 2 need approval
+  ! this plan runs commands on this machine, outside the sandbox, with your own privileges
+  ○ not approved yet — applying asks once

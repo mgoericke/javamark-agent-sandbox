@@ -18,6 +18,7 @@ import com.intellij.ui.dsl.builder.rows
 import com.intellij.ui.dsl.builder.toNullableProperty
 import de.javamark.agentsandbox.sbx.KitRef
 import de.javamark.agentsandbox.sbx.SbxKits
+import javax.swing.JCheckBox
 import javax.swing.JComponent
 import javax.swing.JTextArea
 import javax.swing.JTextField
@@ -39,13 +40,17 @@ data class NewSandboxSpec(
     var kits: String = "",
     /** Kit used instead of [agent], empty for the built-in one. */
     var agentKit: String = "",
+    /** Write the choices to sbxenv.yaml and create the sandbox from it. */
+    var saveFile: Boolean = false,
 ) {
     fun mixins(): List<KitRef> = SbxKits.parseLines(kits)
     fun agentKitRef(): KitRef? = agentKit.takeIf { it.isNotBlank() }?.let(SbxKits::parseLine)
 }
 
 /** Creates a sandbox for the open project; the workspace is fixed to its folder. */
-class NewSandboxDialog(private val project: Project, private val spec: NewSandboxSpec, private val taken: Set<String>) :
+class NewSandboxDialog(private val project: Project, private val spec: NewSandboxSpec, private val taken: Set<String>,
+    /** Offer to save the choices; only while the project has no sbxenv.yaml. */
+    private val canSave: Boolean) :
     DialogWrapper(project) {
 
     init {
@@ -76,10 +81,19 @@ class NewSandboxDialog(private val project: Project, private val spec: NewSandbo
             row(msg("new.kits.agent")) {
                 textField().bindText(spec::agentKit).align(AlignX.FILL)
                     .applyToComponent { agentKitField = this }
-                    .validationOnApply { field -> kitProblem { if (field.text.isNotBlank()) SbxKits.parseLine(field.text) }?.let { error(it) } }
+                    .validationOnApply { field ->
+                        kitProblem {
+                            val kit = if (field.text.isNotBlank()) SbxKits.parseLine(field.text) else null
+                            require(kit == null || kit.args.isEmpty() || saveBox?.isSelected != true) { msg("new.save.agentArgs") }
+                        }?.let { error(it) }
+                    }
                     .comment(msg("new.kits.agent.comment"))
             }
             row { button(msg("new.kits.check")) { checkKits() } }
+        }
+        if (canSave) row {
+            checkBox(msg("new.save")).bindSelected(spec::saveFile).applyToComponent { saveBox = this }
+                .comment(msg("new.save.comment"))
         }
         row {
             comment(msg("new.note"))
@@ -88,6 +102,7 @@ class NewSandboxDialog(private val project: Project, private val spec: NewSandbo
 
     private lateinit var kitsArea: JTextArea
     private lateinit var agentKitField: JTextField
+    private var saveBox: JCheckBox? = null
 
     private fun kitProblem(parse: () -> Unit): String? = runCatching(parse).exceptionOrNull()?.message
 

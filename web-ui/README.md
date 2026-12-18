@@ -34,7 +34,8 @@ deletes the file when it exits.
 
 - **Sandboxes:** overview, start, stop, remove. For each sandbox, "How to work with it" shows the commands
   for an agent session, a shell and IntelliJ, to copy or to open directly.
-- **New sandbox:** from a local folder or a GitHub/GitLab repository. Repositories are cloned on the host;
+- **New sandbox:** from a local folder or a GitHub/GitLab repository, with or without the project's `sbxenv.yaml`. For an
+  existing sandbox it shows which changes to the file are not active yet, and can recreate it. Repositories are cloned on the host;
   the target folder is shown and can be changed. The repository list comes from the `gh` or `glab` CLI.
 - **Secrets:** global or for one sandbox only. Values go to sbx via stdin and are never read back.
 - **Allowed domains** and a **network log** (allow blocked requests with one click).
@@ -57,6 +58,7 @@ src/backend/stub.ts        placeholder for agentbox
 src/backend/mcp-groups.ts  tool groups for the demo
 src/repos.ts               repositories as a project source (gh/glab, git clone on the host)
 src/kits.ts                kit references, kit settings, sbxenv.yaml
+src/envstart.ts            what a sbxenv.yaml sets up, and how an existing sandbox differs
 src/access.ts              "How to work with it": commands and opening in Terminal/IntelliJ
 public/                    UI: HTML, CSS, one ES module, no build step
 ```
@@ -72,5 +74,6 @@ public/                    UI: HTML, CSS, one ES module, no build step
 - Repository URLs only as `https://` or `git@…`, nothing like `file://` or `ext::`.
 - Commands for the terminal and the IDE are built only from the name and path that sbx reports, never from browser input.
   The one exception is the project folder of an environment file: it must be an existing folder in your home directory and is shell-quoted.
+- A sandbox is only connected to or recreated from a file if it belongs to that project folder.
 - `sbxenv.yaml` is only read and written as a regular file, never through a link. Applying it always happens in the
   terminal, where sbx shows its plan and asks.

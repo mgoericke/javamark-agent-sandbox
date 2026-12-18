@@ -80,6 +80,38 @@ export interface EnvPlan {
   text: string;
 }
 
+/** Starting a project from its sbxenv.yaml: what the file sets up and how that compares to the sandbox. */
+export type EnvStart =
+  | { path: string; exists: false }
+  /** sbx refuses the file. */
+  | { path: string; exists: true; ok: false; error: string }
+  | {
+      path: string;
+      exists: true;
+      ok: true;
+      /** Output of `sbx env plan` for the real sandbox. */
+      plan: string;
+      name: string;
+      agent: string;
+      kits: string[];
+      folders: string[];
+      ports: string[];
+      /** CPU, memory and the like, e.g. "memory: 8g". */
+      options: string[];
+      /** Commands the file runs on this computer, outside the sandbox. */
+      hostCommands: string[];
+      /** Set if the name is taken by a sandbox of this other folder. It must not be touched. */
+      conflict?: string;
+      /** Set if the sandbox already exists. */
+      sandbox?: {
+        running: boolean;
+        /** What the file says but the sandbox does not have; takes effect only when it is created again. */
+        differences: string[];
+        /** The sandbox can change the file, because it was created without it. */
+        fileWritable: boolean;
+      };
+    };
+
 export interface SecretInfo {
   /** "global" or the sandbox id the secret is limited to. */
   scope: string;
@@ -168,6 +200,13 @@ export interface SandboxBackend {
   writeEnvFile(dir: string, content: string, previous: string | null): Promise<EnvFile>;
   /** Checks the saved file and shows what it would set up. Changes nothing. */
   planEnvFile(dir: string): Promise<EnvPlan>;
+  /** What starting the project with its file would do. Changes nothing. */
+  checkEnvStart(dir: string): Promise<EnvStart>;
+  /**
+   * Gives the sandbox the filtered IDE access, if that is set up. With `create` it waits
+   * until the sandbox the user is about to create in the terminal is there.
+   */
+  loadIdeAccess(name: string, create: boolean): Promise<void>;
 
   getMcpSettings(): Promise<McpSettings>;
   updateMcpSettings(patch: Partial<Pick<McpSettings, "enabled" | "ideEndpoint">> & {

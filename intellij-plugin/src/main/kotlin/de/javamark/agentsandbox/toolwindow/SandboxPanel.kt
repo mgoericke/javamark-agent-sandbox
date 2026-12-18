@@ -9,12 +9,17 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.util.concurrency.AppExecutorUtil
+import java.util.concurrent.TimeUnit
 import com.intellij.ui.ColoredTableCellRenderer
 import com.intellij.ui.JBSplitter
 import com.intellij.ui.EditorNotificationPanel
@@ -27,6 +32,8 @@ import com.intellij.util.ui.ListTableModel
 import de.javamark.agentsandbox.mcp.AuditEntry
 import de.javamark.agentsandbox.msg
 import de.javamark.agentsandbox.mcp.SafeMcpServer
+import de.javamark.agentsandbox.sbx.EnvStart
+import de.javamark.agentsandbox.sbx.EnvStarts
 import de.javamark.agentsandbox.sbx.SbxCli
 import de.javamark.agentsandbox.sbx.SbxSandbox
 import de.javamark.agentsandbox.sbx.Repos
@@ -205,8 +212,66 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         }.queue()
     }
 
+    /** The one way to start this project: from its sbxenv.yaml if there is one, otherwise from the dialog. */
     fun newSandbox() {
         val base = project.basePath ?: return notify(msg("project.noFolder"), NotificationType.ERROR)
+        // sbx reads the file from disk, so save what the user sees in the editor.
+        FileDocumentManager.getInstance().saveAllDocuments()
+        val dir = Path.of(base)
+        Ui.background(project, { if (SbxKits.envFileExists(dir)) runCatching { EnvStarts.check(dir) } else null }) { check ->
+            if (check == null) return@background newWithoutFile(base, canSave = true)
+            val dlg = EnvStartDialog(project, check)
+            if (!dlg.showAndGet()) return@background
+            when (dlg.choice) {
+                EnvStartDialog.Choice.WITHOUT_FILE -> newWithoutFile(base, canSave = false)
+                EnvStartDialog.Choice.EDIT -> LocalFileSystem.getInstance().refreshAndFindFileByNioFile(SbxKits.envFile(dir))
+                    ?.let { FileEditorManager.getInstance(project).openFile(it, true) }
+                else -> startFromFile(check.getOrThrow(), dlg.choice == EnvStartDialog.Choice.RECREATE, dlg.ideAccess)
+            }
+        }
+    }
+
+    /** In the terminal on purpose: sbx shows its plan there and asks before it applies it or deletes the old sandbox. */
+    private fun startFromFile(env: EnvStart, recreate: Boolean, ideAccess: Boolean) {
+        background(msg("new.preparing", env.name)) {
+            val mcp = if (ideAccess) ensureIdeAccessRegistered() else null
+            val sbx = shellQuote(SbxCli.executable())
+            val existing = SbxCli.list().firstOrNull { it.name == env.name }
+            val wait = ++ideWait
+            if (mcp != null && existing != null && !recreate) loadIdeAccess(env.name, mcp)
+            val remove = if (recreate) "$sbx stop ${shellQuote(env.name)} && $sbx env rm && " else ""
+            ApplicationManager.getApplication().invokeLater { terminal(msg("terminal.agent", env.name), "${remove}$sbx env run") }
+            if (mcp != null && (existing == null || recreate)) loadIdeAccessOnceCreated(env.name, existing?.id, mcp, wait)
+        }
+    }
+
+    /** Counts starts, so that a newer one ends the waiting of an older one. */
+    @Volatile private var ideWait = 0
+
+    /** `sbx env run` has no option for the IDE access, so it is loaded when the sandbox is there. [before] is the one being replaced. */
+    private fun loadIdeAccessOnceCreated(name: String, before: String?, mcp: String, wait: Int) {
+        // The user first reads and confirms the plan, then sbx may have to download the image.
+        val end = System.currentTimeMillis() + 20 * 60_000
+        fun look() {
+            if (project.isDisposed || wait != ideWait || System.currentTimeMillis() > end) return
+            val ready = runCatching { SbxCli.list() }.getOrDefault(emptyList())
+                .any { it.name == name && it.id != before && it.status == "running" }
+            if (!ready) {
+                AppExecutorUtil.getAppScheduledExecutorService().schedule(::look, 2, TimeUnit.SECONDS)
+                return
+            }
+            loadIdeAccess(name, mcp)
+        }
+        look()
+    }
+
+    /** Without it the sandbox still works, so a failure is only reported. */
+    private fun loadIdeAccess(name: String, mcp: String) {
+        runCatching { SbxCli.loadMcp(mcp, name) }
+            .onFailure { notify(msg("envStart.ide.failed", name, it.message ?: it.toString()), NotificationType.WARNING) }
+    }
+
+    private fun newWithoutFile(base: String, canSave: Boolean) {
         val workspace = runCatching { Path.of(base).toRealPath().toString() }.getOrDefault(base)
         ApplicationManager.getApplication().executeOnPooledThread {
             val existing = runCatching { SbxCli.list() }
@@ -223,12 +288,21 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                     if (answer != Messages.YES) return@invokeLater
                 }
                 val spec = NewSandboxSpec(NewSandboxDialog.suggestName(Path.of(workspace).fileName.toString(), taken), Agent.CLAUDE, workspace, true)
-                if (!NewSandboxDialog(project, spec, taken).showAndGet()) return@invokeLater
+                if (!NewSandboxDialog(project, spec, taken, canSave).showAndGet()) return@invokeLater
                 Ui.background(project, { if (spec.agentKit.isBlank()) AgentAccess.warning(spec.agent, SbxPolicy.listSecrets()) else null }) { warning ->
-                    if (warning == null || confirmWithoutSecret(spec.agent, warning)) create(spec, workspace)
+                    if (warning != null && !confirmWithoutSecret(spec.agent, warning)) return@background
+                    if (spec.saveFile) saveAndStart(spec, Path.of(base)) else create(spec, workspace)
                 }
             }
         }
+    }
+
+    private fun saveAndStart(spec: NewSandboxSpec, dir: Path) = Ui.background(project, {
+        SbxKits.createEnvFile(dir, SbxKits.envTemplate(spec.name, spec.agentKitRef()?.source ?: spec.agent.sbxName, spec.mixins()))
+        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(SbxKits.envFile(dir))
+        EnvStarts.check(dir)
+    }) { env ->
+        if (env.conflict == null && env.sandbox == null) startFromFile(env, recreate = false, spec.ideAccess) else newSandbox()
     }
 
     /** Returns true to create anyway; otherwise offers a login or the secrets tab. */
@@ -340,7 +414,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     private fun action(text: String, icon: javax.swing.Icon, needsSelection: Boolean = false, run: (SbxSandbox) -> Unit) =
         object : DumbAwareAction(text, null, icon) {
             override fun actionPerformed(e: AnActionEvent) {
-                if (needsSelection) selected()?.let(run) else run(SbxSandbox("", "", "", null))
+                if (needsSelection) selected()?.let(run) else run(SbxSandbox("", "", "", "", null))
             }
 
             override fun update(e: AnActionEvent) {

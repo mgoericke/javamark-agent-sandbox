@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { accessGuide, envRunCommand, launch, launchEnv, type StepId } from "./access.ts";
-import { checkSettingKey, envTemplate, parseKitLine, parseKitLines } from "./kits.ts";
+import { SBX_AGENTS, checkName, checkSettingKey, envTemplate, parseKitLine, parseKitLines } from "./kits.ts";
 import { WORKSPACE_DIR, displayPath, createGitRepoService, createMockRepoService, type RepoHost, type RepoService } from "./repos.ts";
 import { NotImplementedError, UserError, type AgentType, type EnvFile, type SandboxBackend } from "./backend/types.ts";
 
@@ -82,11 +82,11 @@ export function startServer({ backend, token, port }: ServerOptions) {
     return s;
   }
 
-  /** Adds the command that applies the file, and a template while there is none. */
+  /** Adds a template while there is no file. */
   async function envFileView(file: EnvFile) {
     const dir = dirname(file.path);
     const name = basename(dir).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "sandbox";
-    return { ...file, command: envRunCommand(dir), template: file.exists ? undefined : envTemplate(name, "claude") };
+    return { ...file, template: file.exists ? undefined : envTemplate(name, "claude") };
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -184,14 +184,34 @@ export function startServer({ backend, token, port }: ServerOptions) {
         return send(res, 200, await envFileView(await backend.writeEnvFile(String(b.dir ?? ""), String(b.content ?? ""), previous)));
       }
       case "POST env-file/:id": {
-        const dir = String((await readJson(req)).dir ?? "");
+        const b = await readJson(req);
+        const dir = String(b.dir ?? "");
         if (id === "plan") return send(res, 200, await backend.planEnvFile(dir));
+        if (id === "check") return send(res, 200, await backend.checkEnvStart(dir));
+        if (id === "create") {
+          if (!AGENTS.includes(b.agent)) throw new UserError("Unknown agent");
+          const name = checkName(String(b.name ?? ""));
+          const agentKit = b.agentKit ? parseKitLine(String(b.agentKit)) : undefined;
+          if (agentKit && Object.keys(agentKit.args).length) throw new UserError("sbxenv.yaml has no place for arguments of the agent kit");
+          if ((await backend.listSandboxes()).some((s) => s.id === name)) throw new UserError(`A sandbox named "${name}" already exists`, 409);
+          const content = envTemplate(name, agentKit?.source ?? SBX_AGENTS[b.agent as AgentType], parseKitLines(b.kits));
+          return send(res, 201, await envFileView(await backend.writeEnvFile(dir, content, null)));
+        }
         if (id !== "open") break;
-        const file = await backend.readEnvFile(dir);
-        if (!file.exists) throw new UserError("Save the environment file first");
-        if ((await backend.info()).id === "mock") return send(res, 200, { opened: false, demo: true });
-        await launchEnv(dirname(file.path));
-        return send(res, 200, { opened: true });
+        // Look again: the file or the sandbox may have changed since the page showed them.
+        const start = await backend.checkEnvStart(dir);
+        if (!start.exists) throw new UserError("This folder has no sbxenv.yaml");
+        if (!start.ok) throw new UserError(start.error);
+        if (start.conflict) throw new UserError(`The name "${start.name}" belongs to a sandbox of ${start.conflict}. Change the name in sbxenv.yaml.`, 409);
+        const recreate = b.recreate === true;
+        if (recreate && !start.sandbox) throw new UserError("There is no sandbox to recreate", 409);
+        const command = envRunCommand(dirname(start.path), recreate ? start.name : undefined);
+        if ((await backend.info()).id === "mock") return send(res, 200, { opened: false, demo: true, command });
+        const opened = await launchEnv(command);
+        // In the background: for a new sandbox this waits until the user has confirmed the plan.
+        backend.loadIdeAccess(start.name, recreate || !start.sandbox)
+          .catch((e) => console.error(`IDE access for ${start.name}: ${e.message}`));
+        return send(res, 200, { opened, command });
       }
 
       case "GET mcp":

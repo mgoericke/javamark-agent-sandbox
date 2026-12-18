@@ -29,6 +29,8 @@ function stubBackend(id: string, label: string, note: string): SandboxBackend {
     readEnvFile: todo("readEnvFile"),
     writeEnvFile: todo("writeEnvFile"),
     planEnvFile: todo("planEnvFile"),
+    checkEnvStart: todo("checkEnvStart"),
+    loadIdeAccess: todo("loadIdeAccess"),
     getMcpSettings: todo("getMcpSettings"),
     updateMcpSettings: todo("updateMcpSettings"),
   };
