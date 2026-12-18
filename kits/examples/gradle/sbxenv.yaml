@@ -1,0 +1,15 @@
+# Codex with JDK 25 and Gradle, a published port and more memory. Copy this file into your project folder.
+schemaVersion: "1"
+name: my-gradle-app
+agent: codex
+workspace: .
+kits:
+  - source: git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/java
+    args:
+      jdk: "25"
+      gradle: "true"
+ports:
+  - sandbox: 8080
+    host: 8080
+sandboxOptions:
+  memory: 8g

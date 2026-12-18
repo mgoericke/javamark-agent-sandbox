@@ -1,0 +1,10 @@
+# For teams: the kit comes from your own registry, Maven uses your own repository.
+# Replace ghcr.io/my-org and nexus.example.com. Copy this file into your project folder.
+schemaVersion: "1"
+name: my-team-app
+agent: claude
+workspace: .
+kits:
+  - source: ghcr.io/my-org/java:1.0
+    args:
+      mavenMirror: https://nexus.example.com/repository/maven-public/
