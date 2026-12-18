@@ -26,7 +26,7 @@ git+https://github.com/my-org/kits.git#ref=v1.0&dir=java-tools version=21
 - **Check kits** asks sbx what each kit is, which domains it opens and what it runs. It also shows when the settings
   below do not allow a kit.
 
-Kits are fixed once the sandbox exists. To change them, create a new sandbox.
+Kits are fixed once the sandbox exists. To change them, [recreate the sandbox](#what-happens-when-you-change-the-file).
 
 ## Limiting kit sources
 
@@ -65,12 +65,65 @@ additionalWorkspaces:
 
 All fields are in the [sbx docs](https://docs.docker.com/ai/sandboxes/configuration/environment-files/).
 
-1. **Create or open** the file. The plugin opens it in the editor, the web UI has its own.
-2. **Check** it. This runs `sbx env plan`, which changes nothing. It does not check whether the kit settings allow the kits.
-3. **Create or start the sandbox.** This runs `sbx env run` in the terminal. sbx shows its plan there and asks.
+### Starting a project with or without the file
+
+There is one way to start: **New sandbox** (the **+** button in the plugin, **New sandbox** in the web UI). It looks for a
+`sbxenv.yaml` in the project folder.
+
+- **The project has the file.** You see what it sets up: agent, kits, folders, ports, resources, and the commands it runs
+  on your computer. **Create sandbox** runs `sbx env run` in the terminal, where sbx shows its own plan and asks. You can
+  also start **without the file**.
+- **The project has no file.** Choose the agent and kits as usual. With **Save as sbxenv.yaml**, your choices are written to
+  the project first and the sandbox is created from the file.
+- **The sandbox already exists.** You see what is in the file but not active in the sandbox, and choose: **Connect** and
+  keep working without these changes, or **Recreate sandbox**.
+
+If the IDE access `idea-safe` is set up, it is loaded into these sandboxes too. In the plugin you can leave it out when you
+create the sandbox. The plugin or the web UI must keep running until the new sandbox is there; otherwise load it yourself:
+`sbx mcp load idea-safe --sandbox <name>`.
+
+To edit the file, use **Create or open** in the plugin's **Kits** tab, or **Environment file** in the web UI. **Check** runs
+`sbx env plan`, which changes nothing. It does not check whether the kit settings allow the kits.
 
 > **The file can run commands on your computer**, outside the sandbox: its `lifecycle` section and some kinds of secrets.
 > An agent that can write to the project folder may be able to change it. Read the plan before you confirm it.
+> sbx mounts the file read-only, but only in sandboxes that were created with it.
 
-A sandbox created this way does not get the filtered IDE access automatically. Load it once the sandbox runs:
-`sbx mcp load idea-safe --sandbox <name>`.
+### What happens when you change the file
+
+sbx applies most of the file only when it creates the sandbox. `sbx env run` does not fail if the file has changed since: it
+starts the old sandbox, even if the file now names another agent.
+
+| Change in `sbxenv.yaml` | Takes effect |
+| --- | --- |
+| `env` | at the next start, in new agent sessions |
+| `lifecycle.initialize` (commands on your computer) | at every start, and sbx asks every time |
+| `entrypoint`, `cmd`, `mcp` | at the next start ¹ |
+| `agent`, `kits` | when the sandbox is created again |
+| `ports`, `additionalWorkspaces` | when the sandbox is created again ² |
+| `sandboxOptions` (CPU, memory, …), `secrets` | when the sandbox is created again |
+| `mounts`, `bindings` | when the sandbox is created again ¹ |
+| `lifecycle.postCreate` | when the sandbox is created again |
+
+¹ According to the sbx docs; the other rows were tested with sbx 0.57.0.
+² Without recreating, you can add them to an existing sandbox with `sbx port publish <name> 8080` and
+`sbx mount <name> <folder>`.
+
+Network rules are not part of the file. Set them in the UI or with `sbx policy allow network`; they apply immediately.
+
+After you have confirmed a plan once, `sbx env plan` no longer mentions an added folder that is still missing or a removed
+kit that is still there. **New sandbox** therefore also compares the file with the sandbox itself. It does not notice a
+changed kit or image behind the same version tag.
+
+### What you lose when you recreate a sandbox
+
+Recreating runs `sbx stop`, `sbx env rm` and `sbx env run` in the terminal. sbx asks before it deletes the old sandbox. If you
+decline, it stays.
+
+| Kept | Lost |
+| --- | --- |
+| The project folder and other folders from your computer | Programs and files that exist only in the sandbox |
+| Global secrets and network rules | Secrets and network rules for only this sandbox |
+| Claude's session history, if the sandbox uses the kit `docker.io/sbx/claude-sessions` | Agent session history otherwise |
+
+With `workspace.clone`, the agent works on a copy inside the sandbox: push or copy that work first.

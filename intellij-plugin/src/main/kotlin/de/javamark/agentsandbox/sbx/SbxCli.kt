@@ -8,6 +8,7 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 data class SbxSandbox(
+    val id: String,
     val name: String,
     val agent: String,
     val status: String,
@@ -75,6 +76,7 @@ object SbxCli {
             val workspace = o.get("effective_working_dir")?.takeIf { it.isJsonPrimitive }?.asString
                 ?: o.getAsJsonArray("workspaces")?.firstOrNull()?.asString
             SbxSandbox(
+                id = o.get("id")?.asString ?: "",
                 name = o.get("name").asString,
                 agent = o.get("agent")?.asString ?: "?",
                 status = o.get("status")?.asString ?: "?",
@@ -115,6 +117,9 @@ object SbxCli {
             ),
         )
     }
+
+    /** Works for running and stopped sandboxes; loading it twice does no harm. */
+    fun loadMcp(name: String, sandbox: String) { run(listOf("mcp", "load", name, "--sandbox", sandbox, "--no-input")) }
 
     fun removeMcp(name: String) = run(listOf("mcp", "rm", name, "--force"))
 }

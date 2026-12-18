@@ -95,7 +95,12 @@ sbx env plan
 sbx env run
 ```
 
-`plan` only shows what would happen. `run` shows it again, asks, creates the sandbox and starts the agent.
+`plan` only shows what would happen. `run` shows it again, asks, creates the sandbox and starts the agent. In the plugin and
+the web UI, **New sandbox** finds the file by itself.
+
+Most later changes to the file, such as another kit, only take effect when you create the sandbox again. See
+[what happens when you change the file](../docs/kits.md#what-happens-when-you-change-the-file).
+
 All fields are in the [sbx docs](https://docs.docker.com/ai/sandboxes/configuration/environment-files/).
 
 ## Which kits sbx accepts

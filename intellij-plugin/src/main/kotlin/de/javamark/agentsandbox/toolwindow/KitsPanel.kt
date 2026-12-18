@@ -140,10 +140,8 @@ class KitsPanel(private val project: Project) : SimpleToolWindowPanel(true, true
         Ui.background(project, { SbxKits.plan(dir) }) { PlanDialog(project, it).show() }
     }
 
-    /** In the terminal on purpose: sbx shows its plan there and asks before it applies it. */
-    private fun runEnvFile() = withEnvFile {
-        Ui.terminal(project, msg("env.terminal"), "${Ui.shellQuote(SbxCli.executable())} env run")
-    }
+    /** The same start as the + button in the Sandboxes tab. */
+    private fun runEnvFile() = withEnvFile { PendingSandbox.createFor(project) }
 
     private class SettingDialog(project: Project, private val setting: KitSetting) : DialogWrapper(project) {
         private val area = JBTextArea(SbxKits.toText(setting), if (setting.key == SbxKits.REGISTRY_MIRROR) 1 else 8, 50)

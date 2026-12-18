@@ -21,6 +21,8 @@
 <ul>
   <li>Kits add tools to a sandbox. Choose them when you create it; the <i>Kits</i> tab shows which sources are allowed and
       opens the project's <code>sbxenv.yaml</code>.</li>
+  <li>If the project has a <code>sbxenv.yaml</code>, <i>New sandbox</i> uses it. Most later changes to the file, such as kits, ports
+      and folders, only take effect when the sandbox is created again. The dialog shows what is missing and can recreate it.</li>
   <li>The IDE itself runs outside the sandbox with your normal permissions, so builds and tests started from the IDE are not isolated.</li>
   <li>Deleting removes only the sandbox (installed packages, agent history), never your project folder.</li>
 </ul>

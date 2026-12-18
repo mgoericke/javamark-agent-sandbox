@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
-import { KIT_SETTING_KEYS, checkSettingKey, encodeSetting, kitArgFlags, readEnvFile, writeEnvFile } from "../kits.ts";
+import { PROBE_NAME, envStart, type SbxInspect } from "../envstart.ts";
+import { KIT_SETTING_KEYS, SBX_AGENTS, checkName, checkSettingKey, encodeSetting, kitArgFlags, readEnvFile, writeEnvFile } from "../kits.ts";
 import {
   UserError,
   type AgentType,
@@ -11,6 +12,7 @@ import {
   type CreateSandboxInput,
   type EnvFile,
   type EnvPlan,
+  type EnvStart,
   type KitInfo,
   type KitRef,
   type KitSetting,
@@ -33,7 +35,6 @@ import {
  * Sandboxes are addressed by name; the UI's `id` is the sbx sandbox name.
  */
 
-const AGENTS: Record<AgentType, string> = { "claude-code": "claude", codex: "codex", opencode: "opencode" };
 const AGENT_BY_SBX: Record<string, AgentType> = { claude: "claude-code", codex: "codex", opencode: "opencode" };
 
 /** Services sbx knows natively (`sbx secret set <service>`); all others become custom secrets. */
@@ -147,7 +148,7 @@ export class SbxBackend implements SandboxBackend {
 
   async createSandbox(input: CreateSandboxInput): Promise<Sandbox> {
     const name = checkName(input.name);
-    const agent = AGENTS[input.agent];
+    const agent = SBX_AGENTS[input.agent];
     if (!agent) throw new UserError(`Unknown agent "${input.agent}"`);
     const projectPath = await checkProjectPath(input.projectPath);
 
@@ -362,6 +363,47 @@ export class SbxBackend implements SandboxBackend {
     }
   }
 
+  async checkEnvStart(dir: string): Promise<EnvStart> {
+    const cwd = await checkProjectPath(dir);
+    const { path, exists } = await readEnvFile(cwd);
+    if (!exists) return { path, exists };
+    const plan = (...args: string[]) => this.run(["env", "plan", ...args], { cwd, timeoutMs: 2 * 60_000 });
+    let declared: string, actual: string;
+    try {
+      [declared, actual] = await Promise.all([plan("--name", PROBE_NAME), plan()]);
+    } catch (err) {
+      return { path, exists, ok: false, error: (err as Error).message };
+    }
+    const fresh = envStart(path, declared, actual, null);
+    if (!fresh.exists || !fresh.ok || !(await this.listSandboxes()).some((s) => s.id === fresh.name)) return fresh;
+    const sandbox = JSON.parse(await this.run(["inspect", fresh.name, "--format", "json"])) as SbxInspect;
+    return envStart(path, declared, actual, sandbox);
+  }
+
+  /** Sandboxes that are waited for; a second start of the same one replaces the first. */
+  private readonly ideWaits = new Map<string, symbol>();
+
+  async loadIdeAccess(name: string, create: boolean): Promise<void> {
+    if (!(await this.mcpRegistered())) return;
+    const load = () => this.run(["mcp", "load", MCP_NAME, "--sandbox", name]);
+    if (!create) return void (await load());
+
+    const me = Symbol(name);
+    this.ideWaits.set(name, me);
+    const rows = async () => this.json<SbxListRow[]>(["ls"]);
+    const before = (await rows()).find((r) => r.name === name)?.id;
+    // The user first reads and confirms the plan, then sbx may have to download the image.
+    for (const end = Date.now() + 20 * 60_000; Date.now() < end && this.ideWaits.get(name) === me; ) {
+      const row = (await rows().catch(() => [])).find((r) => r.name === name);
+      if (row && row.id !== before && row.status === "running") {
+        await load();
+        break;
+      }
+      await new Promise((ok) => setTimeout(ok, 2000).unref());
+    }
+    if (this.ideWaits.get(name) === me) this.ideWaits.delete(name);
+  }
+
   // ---------------------------------------------------------------- IntelliJ MCP
 
   private async mcpServers(): Promise<string[]> {
@@ -513,14 +555,6 @@ function cliError(text: string): string {
   const hint = lines.find((l) => l.startsWith("try:"))?.replace(/^try:\s*/, "");
   const msg = err ?? lines.at(-1) ?? "sbx call failed";
   return hint ? `${msg} (Hint: ${hint})` : msg;
-}
-
-function checkName(name: string): string {
-  name = (name ?? "").trim();
-  if (!/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(name) || name === "default") {
-    throw new UserError("Name: lowercase letters, digits and hyphens only (2 to 63 characters)");
-  }
-  return name;
 }
 
 function checkHostPattern(host: string) {

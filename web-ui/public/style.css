@@ -262,3 +262,18 @@ details.field[open] > * + * { margin-top: 12px; }
 .kit .bad, .plan.bad { color: var(--bad); }
 .plan { margin: 0; font-family: var(--mono); font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; }
 .setting-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+
+/* starting from sbxenv.yaml */
+fieldset { display: grid; gap: 18px; border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset[hidden], .check[hidden] { display: none; }
+#env-start[hidden] { display: none; }
+.facts { border: 1px solid var(--line); border-radius: 7px; border-collapse: separate; border-spacing: 0; }
+.facts th, .facts td { padding: 7px 12px; vertical-align: top; overflow-wrap: anywhere; }
+.facts th { width: 110px; border-bottom: 1px solid var(--line); }
+.facts tr:last-child th { border-bottom: 0; }
+#env-start .callout { margin: 0; overflow-wrap: anywhere; }
+#env-start .callout ul { margin: 4px 0; padding-left: 20px; }
+#env-start details summary { cursor: pointer; font-size: 13px; }
+#env-start details pre { margin-top: 8px; }
+label.check { flex-wrap: wrap; }
+label.check .hint { flex-basis: 100%; padding-left: 22px; }

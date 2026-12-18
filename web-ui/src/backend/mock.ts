@@ -8,6 +8,7 @@ import {
   type CreateSandboxInput,
   type EnvFile,
   type EnvPlan,
+  type EnvStart,
   type KitInfo,
   type KitRef,
   type KitSetting,
@@ -246,6 +247,21 @@ export class MockBackend implements SandboxBackend {
     const f = await this.readEnvFile(dir);
     return f.exists ? { ok: true, text: `ENVIRONMENT\n  File:  ${f.path}\n\n(demo: nothing is checked)` } : { ok: false, text: "No environment file" };
   }
+
+  async checkEnvStart(dir: string): Promise<EnvStart> {
+    const { path, exists, content } = await this.readEnvFile(dir);
+    if (!exists) return { path, exists };
+    const name = content.match(/^name: "?([\w-]+)/m)?.[1] ?? "demo";
+    const sandbox = [...this.sandboxes.values()].find((s) => s.name === name);
+    return {
+      path, exists, ok: true, name, agent: content.match(/^agent: "?([^"\n]+)/m)?.[1] ?? "claude",
+      kits: ["docker.io/sbx/playwright:1.61.1"], folders: [dir], ports: ["8080"], options: ["memory: 8g"],
+      hostCommands: ["initialize: ./scripts/prepare.sh"], plan: "(demo: nothing is checked)",
+      sandbox: sandbox && { running: sandbox.status === "running", differences: ["Kit docker.io/sbx/playwright:1.61.1", "Port 8080"], fileWritable: false },
+    };
+  }
+
+  async loadIdeAccess() {}
 
   async getMcpSettings() {
     return this.mcp;

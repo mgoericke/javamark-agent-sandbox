@@ -1,0 +1,55 @@
+
+ENVIRONMENT
+  Name:  agent-sandbox-plan-probe
+  File:  /w/app/sbxenv.yaml
+
+SANDBOX
+  + agent-sandbox-plan-probe
+      agent: claude
+      sandboxOptions.memory: 4g
+
+KITS
+  + docker.io/sbx/claude-sessions:latest
+  + /w/kits/java
+      args.jdk: 21
+
+WORKSPACES
+  ! /w/app — present, not recorded as applied, needs your approval
+  ! /w/extra — present, not recorded as applied, needs your approval
+      target: /workspace/x
+      readOnly: true
+
+ENV
+  + A
+      value: 1
+
+SECRETS
+  + github
+      command: echo dummy
+      workdir: fresh host temporary directory
+
+MCP SERVERS
+  + remote
+      url: https://mcp.example.com/mcp
+
+PORTS
+  + 8080/tcp4
+      host: ephemeral
+  + 8081/tcp4
+      host: 18099
+
+LIFECYCLE
+  + initialize: echo a — b
+      workdir: /w/app
+      name: N
+      envFiles[0]: /w/app/sbxenv.yaml
+  + postCreate: echo post
+      workdir: /w/app
+      envFiles[0]: /w/app/sbxenv.yaml
+  ! preRemove: echo pre — waiting for this environment's removal, needs your approval
+      workdir: /w/app
+      envFiles[0]: /w/app/sbxenv.yaml
+
+  11 to add · 0 to change · 0 to destroy · 3 need approval
+  ! this plan runs commands on this machine, outside the sandbox, with your own privileges
+  ○ not approved yet — applying asks once
