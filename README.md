@@ -9,7 +9,7 @@
 ![Windows](https://img.shields.io/badge/Windows-untested-lightgrey?logo=windows)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
 
-**Isolated, yet connected to your IDE: run AI coding agents in their own microVM, with safe, filtered access to IntelliJ.**
+**javamark-agent-sandbox makes it easy to configure and start Docker Sandboxes (sbx) for Claude Code, Codex and OpenCode, from IntelliJ or a local web UI. It is not a sandbox itself.**
 
 > **What this is:** a UI for Docker's `sbx`. An IntelliJ plugin and a local web UI that create, configure and start
 > sbx sandboxes for you, plus a filter that gives agents safe access to your IDE.
