@@ -21,6 +21,14 @@ versions follow [Semantic Versioning](https://semver.org/). The version number i
 
 - New folder `kits/` with a Java kit (JDK 17, 21 or 25, Maven, optional Gradle), usage guide and `sbxenv.yaml` examples.
 
+### Fixed
+
+- Windows: the plugin and the web UI now find `sbx.exe` from `winget install Docker.sbx`
+  (`%LOCALAPPDATA%\DockerSandboxes\bin`) or the machine-wide install, even when the IDE was started before the
+  install and still has the old PATH. Commands in the IntelliJ terminal use PowerShell syntax there.
+- The sbx path in the plugin settings may be the executable or its folder; a wrong path now says so instead of
+  falling back silently. `SBX_BIN` in the web UI works the same way.
+
 ## [0.6.0] – 2026-12-17
 
 First public version.
