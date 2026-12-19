@@ -1,0 +1,12 @@
+# Claude Code with Node.js 24 and a published port for the dev server. Copy this file into your project folder.
+schemaVersion: "1"
+name: my-node-app
+agent: claude
+workspace: .
+kits:
+  - source: git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/node
+    args:
+      version: "24"
+ports:
+  - sandbox: 3000
+    host: 3000
