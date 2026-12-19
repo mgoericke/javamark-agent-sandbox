@@ -81,7 +81,6 @@ needed. Details: [web-ui/README.md](web-ui/README.md).
 - Create, start, stop and delete a sandbox for the open project
 - Agent session and shell right in the IntelliJ terminal
 - Secrets global or per sandbox, allowed domains, a block log with one-click allow
-- Clone a repository from GitHub or GitLab and open it as a sandbox
 - Filtered IDE access for agents (`idea-safe`), limited to the sandbox's project folder
 - [Kits](docs/kits.md): add tools to a sandbox, control which sources are allowed, maintain the project's `sbxenv.yaml`
 
