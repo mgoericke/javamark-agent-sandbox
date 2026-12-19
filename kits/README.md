@@ -1,16 +1,22 @@
 # Kits
 
 [Kits](https://docs.docker.com/ai/sandboxes/customize/use-kits/) add tools to an sbx sandbox. The agent images come
-without Java, for example; with the Java kit, every new sandbox has it from the start.
+without Java, Node.js, Go or Rust, for example; with a kit, every new sandbox has them from the start.
 
 | Kit | Adds |
 | --- | --- |
 | [`java/`](java/) | JDK 21 (or 17, 25), Maven and, if wanted, Gradle |
+| [`node/`](node/) | Node.js 24 (or 22, 26) with npm, pnpm and Yarn |
+| [`python/`](python/) | Python 3.14 (or 3.12, 3.13, 3.15) with pip and uv |
+| [`go/`](go/) | The latest Go, or the version you choose |
+| [`rust/`](rust/) | The latest stable Rust, or the version you choose, with Cargo, Clippy, rustfmt and a C compiler |
 | [`honeytoken/`](honeytoken/) | Fake credentials that point to a blocked trap domain: a tripwire for data exfiltration |
 | [`undo/`](undo/) | Automatic snapshots of the project in a hidden Git ref, and `undo restore` to roll back |
 | [`quality-gate/`](quality-gate/) | gitleaks and your own checks as a pre-commit hook, mutation tests on demand |
 | [`offline/`](offline/) | Downloads dependencies when the sandbox is created, then blocks package registries for the agent |
 | [`house-rules/`](house-rules/) | Your working rules for Claude Code, Codex and OpenCode in one place |
+
+You can combine them in one sandbox.
 
 The [egress diary](../tools/egress-diary/) is not a kit: a kit cannot see sbx's proxy log from inside the sandbox.
 It is a small script on your computer, and pairs well with the honeytoken kit.
@@ -33,6 +39,8 @@ Check that Java is there:
 ```bash
 sbx exec <sandbox> mvn -v
 ```
+
+The other kits work the same way; only the folder and the [arguments](#the-java-kit) differ.
 
 Kits are fixed once a sandbox exists. To add or change one, create a new sandbox.
 
@@ -70,6 +78,10 @@ Copy one of these into your project folder as `sbxenv.yaml` and change the name:
 | --- | --- |
 | [`examples/maven/`](examples/maven/sbxenv.yaml) | Claude Code, JDK 21, Maven |
 | [`examples/gradle/`](examples/gradle/sbxenv.yaml) | Codex, JDK 25, Gradle, port 8080, 8 GB of memory |
+| [`examples/node/`](examples/node/sbxenv.yaml) | Claude Code, Node.js 24, port 3000 |
+| [`examples/python/`](examples/python/sbxenv.yaml) | Claude Code, Python 3.13, uv |
+| [`examples/go/`](examples/go/sbxenv.yaml) | Claude Code, latest Go |
+| [`examples/rust/`](examples/rust/sbxenv.yaml) | Claude Code, latest stable Rust, 8 GB of memory |
 | [`examples/team/`](examples/team/sbxenv.yaml) | Kit from your own registry, Maven with your own repository |
 | [`examples/guarded/`](examples/guarded/sbxenv.yaml) | Java plus honeytoken, undo, quality gate, house rules, and the egress diary when the sandbox is removed |
 | [`examples/offline/`](examples/offline/sbxenv.yaml) | Java with dependencies downloaded up front and no package registries afterwards |
@@ -170,7 +182,7 @@ docker buildx build kits/java -f kits/java/java.yaml --platform linux/amd64,linu
 ```
 
 `jdk` and `gradle` are fixed when the kit is published; add for example `--build-arg jdk=25`. `mavenMirror` can still be
-chosen for each sandbox.
+chosen for each sandbox. The other kits work the same way: `version` is fixed, the address of your own repository is not.
 
 ## The Java kit
 
@@ -191,6 +203,71 @@ chosen for each sandbox.
 - **Certificates:** the kit adds the sbx proxy's certificate to the JDK. Without it, Java cannot connect to hosts that sbx
   inserts a secret for.
 - **Versions:** the kit takes the latest patch versions of the JDK, Maven 3.9 and Gradle 9 at the time it is built.
+
+## The Node.js kit
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `version` | `22`, `24`, `26` | `24` |
+| `registry` | URL of an npm registry to use instead of registry.npmjs.org | none |
+
+- **pnpm and Yarn** come through [Corepack](https://github.com/nodejs/corepack). It downloads the version in the project's
+  `packageManager` field on first use. Without that field you get the latest pnpm and Yarn 1.
+- **Network:** the kit allows the npm and Yarn registries, the Yarn downloads and `nodejs.org`.
+- **Your own registry:** `registry=https://nexus.example.com/repository/npm/` applies to npm and to Corepack's downloads. A
+  project's `.npmrc` wins. It does not set up a login. For the packages that pnpm and Yarn install, set the registry in
+  the project (`.npmrc` or `.yarnrc.yml`).
+- **`node_modules`** made on macOS or Windows can contain programs that do not run in the sandbox, and the other way round.
+  Run `npm ci` again when you switch.
+- **Node.js 22** prints a warning about `EnvHttpProxyAgent`. It comes from the proxy setting of sbx and is harmless.
+
+## The Python kit
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `version` | `3.12`, `3.13`, `3.14`, `3.15` | `3.14` |
+| `index` | URL of a package index to use instead of pypi.org, usually ending in `/simple` | none |
+
+- **Do you need it?** The images for Claude Code and Codex already contain Python 3.14, pip and uv; the one for OpenCode does
+  not. The kit gives every agent the same version, the one you choose.
+- **Packages:** `pip install` without a virtual environment works and installs into the agent's home folder.
+- **Network:** the kit allows `pypi.org` and `files.pythonhosted.org`.
+- **Your own index:** `index=https://nexus.example.com/repository/pypi/simple` applies to pip and uv. It does not set up a login.
+- **`.venv`** folders made on macOS or Windows do not work in the sandbox, and uv replaces them. The
+  [example](examples/python/sbxenv.yaml) therefore keeps uv's environment outside the project folder.
+- **Building the kit** downloads Python from GitHub, not from Docker Hub.
+
+## The Go kit
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `version` | a Go version such as `1.26` or `1.26.1`, or `1` for the latest | `1` |
+| `proxy` | URL of a Go module proxy to use instead of proxy.golang.org | none |
+
+- **Other versions:** if a project's `go.mod` asks for a newer Go, Go downloads it by itself.
+- **Programs** from `go install` end up in `/go/bin`, which is in the `PATH`.
+- **Network:** the kit allows `proxy.golang.org`, `sum.golang.org` and `storage.googleapis.com`.
+- **Your own proxy:** Go still checks modules against `sum.golang.org`. For private modules, set `GOPRIVATE` or `GONOSUMDB`
+  under `env` in the `sbxenv.yaml`.
+- **cgo** and `go test -race` need a C compiler:
+  ```bash
+  sbx exec <sandbox> sudo apt-get install -y gcc libc6-dev
+  ```
+
+## The Rust kit
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `version` | a Rust version such as `1.95`, or `1` for the latest stable | `1` |
+| `registry` | URL of a sparse Cargo registry to use instead of crates.io | none |
+
+- **Other toolchains:** `rustup` works, and a project's `rust-toolchain.toml` is respected.
+- **Programs** from `cargo install` end up in `~/.local/bin`, which is in the `PATH`.
+- **C compiler:** Rust needs one for linking. The kit installs `gcc` from the Debian packages when the sandbox is created.
+  Crates that need more, such as OpenSSL, need their package too: `sudo apt-get install libssl-dev`.
+- **Network:** the kit allows crates.io and `static.rust-lang.org`, and the Debian packages only while the sandbox is created.
+- **Your own registry:** `registry=https://nexus.example.com/repository/cargo/` replaces crates.io for every project. It does
+  not set up a login.
 
 ## The honeytoken kit
 
@@ -288,6 +365,8 @@ GitHub and GitLab.
 | --- | --- | --- |
 | `prefetch` | `auto`: download as above; `none`: only block | `auto` |
 
+- **Your own mirrors** from the toolchain kits (`registry`, `index`, `proxy`, `mavenMirror`) are used for the downloads too.
+  Their hosts are not blocked afterwards; add them yourself with `sbx policy deny network <host>` if needed.
 - **Not fully offline.** The agent still needs its model API, and other domains your policy allows stay reachable.
   The kit closes the usual ways to fetch code. For less, start from a stricter global policy than `balanced`.
 - Blocking GitHub also blocks `git push` from the sandbox. Push from your computer.
@@ -307,6 +386,11 @@ project-specific ones in the project's `CLAUDE.md` or `AGENTS.md`.
 | `context_delivery` | `inline`: in the agent's instructions; `progressive`: linked, read on demand | `inline` |
 
 MCP servers can't come from a kit. Register them in `sbxenv.yaml` under `mcp`, or in the plugin or web UI.
+
+## Versions and updates
+
+Each kit takes the latest patch version at the time it is built. sbx then keeps the built kit, so a new sandbox does not
+automatically get a newer one.
 
 ## Writing your own kit
 

@@ -83,5 +83,8 @@ capabilities:
       install:
         - description: Download the project's dependencies and switch the package managers to offline mode
           user: "1000"
-          env: [WORKSPACE_DIR, HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy]
+          # Hooks only see what they list: the proxy, and what the toolchain kits set for their tools.
+          env: [WORKSPACE_DIR, HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy,
+                JAVA_HOME, GOPATH, GOPROXY, RUSTUP_HOME, CARGO_INSTALL_ROOT,
+                COREPACK_ENABLE_DOWNLOAD_PROMPT, COREPACK_NPM_REGISTRY]
           command: sh /opt/offline-kit/prefetch.sh '${{ kit.args.prefetch }}'
