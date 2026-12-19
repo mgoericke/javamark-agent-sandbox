@@ -77,3 +77,7 @@ no tag to push.
 The plugin version is not stored in `build.gradle.kts`. The release passes `-PpluginVersion=<version>`; local builds
 take it from `git describe` (e.g. `0.8.0-3-gabc1234`). To see what would be released, run the *Release* workflow by
 hand with "dry run". CI builds the plugin and the web UI only when something changed there.
+
+`main` is protected by the ruleset in [`.github/rulesets/protect-main.json`](../.github/rulesets/protect-main.json)
+(changes only via squash-merged PRs, the "CI result" check must pass, no force push or deletion). To set it up again:
+*Settings › Rules › Rulesets › New ruleset › Import a ruleset*.
