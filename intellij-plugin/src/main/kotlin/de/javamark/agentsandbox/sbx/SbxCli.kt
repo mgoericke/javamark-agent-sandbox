@@ -101,7 +101,7 @@ object SbxCli {
      * to the gateway, which adds the header and the sandbox identity.
      */
     fun registerMcp(name: String, url: String, token: String) {
-        run(listOf("secret", "set", "mcp:$name:token"), stdin = token + "\n")
+        run(mcpSecretArgs(name), stdin = token + "\n")
         if (name in mcpNames()) run(listOf("mcp", "rm", name, "--force"))
         run(
             listOf(
@@ -113,6 +113,13 @@ object SbxCli {
             ),
         )
     }
+
+    /**
+     * `--force`: when the secret exists already (registering again, a new
+     * token), sbx would otherwise ask whether to overwrite it, and that
+     * prompt fails without a terminal.
+     */
+    internal fun mcpSecretArgs(name: String) = listOf("secret", "set", "mcp:$name:token", "--force")
 
     /** Works for running and stopped sandboxes; loading it twice does no harm. */
     fun loadMcp(name: String, sandbox: String) { run(listOf("mcp", "load", name, "--sandbox", sandbox, "--no-input")) }
