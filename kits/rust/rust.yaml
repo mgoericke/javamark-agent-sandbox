@@ -1,0 +1,42 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Rust
+description: Rust with Cargo, Clippy, rustfmt and a C compiler for any sandbox agent
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: rust.dockerfile
+
+args:
+  version:
+    description: Rust version, e.g. 1.95, or 1 for the latest stable release
+    default: "1"
+    # Part of a Docker image tag.
+    pattern: '^1(\.[0-9]+){0,2}$'
+    buildArg: RUST
+  registry:
+    description: URL of a sparse Cargo registry to use instead of crates.io, e.g. https://nexus.example.com/repository/cargo/
+    default: ""
+    # Goes into a shell command and a config file, so only plain URL characters.
+    pattern: '^(https://[A-Za-z0-9._:/~-]+)?$'
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          # Debian packages for the C compiler
+          - deb.debian.org:80
+          - dhi.io:80
+      runtime:
+        allow:
+          - index.crates.io:443
+          - static.crates.io:443
+          # Other toolchains, e.g. from a rust-toolchain.toml
+          - static.rust-lang.org:443
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Set up Rust and install a C compiler
+          user: "0"
+          command: sh /opt/rust/setup.sh '${{ kit.args.registry }}'
