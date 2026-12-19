@@ -1,0 +1,342 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/mgoericke/javamark-agent-sandbox/intellij-plugin/src/main/resources/schemas/sbxenv.schema.json",
+  "title": "sbxenv.yaml (Docker Sandboxes environment file)",
+  "description": "Declarative setup of one Docker Sandboxes (sbx) environment, read by `sbx env plan|create|run|exec|rm`. sbx decodes strictly: an unknown key anywhere is an error. Docker publishes no JSON Schema for this file; this one follows https://docs.docker.com/ai/sandboxes/configuration/environment-files/ and skills/sbxenv/REFERENCE.md in github.com/docker/sandbox-kit-spec.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "agent"],
+  "dependencies": {
+    "additionalWorkspaces": ["workspace"]
+  },
+  "properties": {
+    "schemaVersion": {
+      "description": "Version of the environment file format. Must be the quoted string \"1\". Unrelated to the kit descriptor's schemaVersion \"3\".",
+      "const": "1"
+    },
+    "name": {
+      "description": "Sandbox name, and the scope of the secrets this file provisions. Defaults to `<agent>-<workspace directory name>`. `--name` overrides it. Not allowed in ~/.sbxenv.yaml.",
+      "type": "string",
+      "minLength": 1
+    },
+    "agent": {
+      "description": "A built-in agent (claude, codex, opencode, …) or the handle of the agent workload kit listed under `kits`: the last path segment of its repository (`docker/sbx-kit-codex` → `sbx-kit-codex`), the `dir=` basename for git sources, or the directory name for local kits.",
+      "type": "string",
+      "minLength": 1,
+      "examples": ["claude", "codex", "opencode", "gemini", "cursor", "docker-agent", "shell"]
+    },
+    "entrypoint": {
+      "description": "argv list that replaces the agent's entrypoint. `[]` clears it. No shell parsing.",
+      "$ref": "#/definitions/argv"
+    },
+    "cmd": {
+      "description": "argv list that replaces the agent's default command (appended to `entrypoint`). `[]` clears it. Extra arguments after `--` on `sbx env run` are passed through.",
+      "$ref": "#/definitions/argv"
+    },
+    "args": {
+      "description": "Environment arguments. Reference them anywhere else in the file as `${{ env.args.<name> }}`. Values come only from `--env-arg name=value` or `--env-args-file FILE`; the host environment is never read. This block itself is never expanded.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/definitions/identifier" },
+      "additionalProperties": { "$ref": "#/definitions/envArg" }
+    },
+    "kits": {
+      "description": "Kits installed when the sandbox is created: at most one `kind: workload` kit (the agent, unless it is built in) and any number of `kind: mixin` kits. Remote sources must match `kit.allowedSources`.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/kit" }
+    },
+    "workspace": {
+      "description": "Primary read/write mount: a host path, or `{path, clone}`. Omit the key to mount nothing. Relative paths resolve against the directory of the declaring file. In ~/.sbxenv.yaml only `${{ env.projectDir }}` or a subdirectory of it is accepted. Local sandboxes only.",
+      "oneOf": [
+        { "$ref": "#/definitions/nonEmptyString" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": {
+              "description": "Host path of the workspace.",
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "clone": {
+              "description": "Give the agent a private git clone instead of the directory itself (like `sbx create --clone`). The directory must be a git repository, not a worktree. `--clone` overrides it.",
+              "$ref": "#/definitions/boolOrExpr",
+              "default": false
+            }
+          }
+        }
+      ]
+    },
+    "additionalWorkspaces": {
+      "description": "Extra host directories to mount. Requires `workspace`. Local sandboxes only.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "description": "Host directory. Relative paths resolve against the directory of the declaring file.",
+            "$ref": "#/definitions/nonEmptyString"
+          },
+          "target": {
+            "description": "Absolute POSIX path inside the sandbox, without `:`. Defaults to the host path.",
+            "type": "string",
+            "pattern": "^(/[^:]*|\\$\\{\\{.*\\}\\}.*)$"
+          },
+          "readOnly": {
+            "description": "Mount read-only.",
+            "$ref": "#/definitions/boolOrExpr",
+            "default": false
+          }
+        }
+      }
+    },
+    "mounts": {
+      "description": "Maps a sandbox path that a selected kit declares as a `host-mount@1` path to an existing host directory. Relative host paths resolve against the declaring file. Applied at creation. Local sandboxes only.",
+      "type": "object",
+      "propertyNames": { "pattern": "^(/|\\$\\{\\{)" },
+      "additionalProperties": { "$ref": "#/definitions/nonEmptyString" }
+    },
+    "env": {
+      "description": "Environment variables set inside the sandbox. Values are strings; `$VAR` is passed through literally.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[^=\\u0000]+$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "sandboxOptions": {
+      "description": "Options applied when the sandbox is created. Changing them later needs a new sandbox.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "template": { "description": "Override the container image.", "type": "string" },
+        "memory": { "description": "Memory limit, e.g. \"8g\" or \"16g\".", "type": "string", "examples": ["8g", "16g"] },
+        "cpus": { "description": "CPU count. 0 means the host default.", "$ref": "#/definitions/intOrExpr", "default": 0 },
+        "rootSize": { "description": "Root disk size, e.g. \"40g\".", "type": "string" },
+        "dockerSize": { "description": "Disk size for Docker inside the sandbox, e.g. \"40g\".", "type": "string" },
+        "clonedWorkspaceSize": { "description": "Disk size of a cloned workspace, e.g. \"40g\".", "type": "string" },
+        "pullPolicy": {
+          "description": "When kit and image tags are resolved against their registry. `always` re-resolves tags on each create.",
+          "anyOf": [{ "enum": ["always", "missing", "never"] }, { "$ref": "#/definitions/expr" }]
+        },
+        "profile": { "description": "Sandbox profile.", "type": "string" },
+        "skills": {
+          "description": "Access to the shared skills store.",
+          "anyOf": [{ "enum": ["off", "readonly", "readwrite"] }, { "$ref": "#/definitions/expr" }]
+        },
+        "display": { "description": "Expose a Wayland display socket.", "$ref": "#/definitions/boolOrExpr", "default": false },
+        "gpu": { "description": "Pass the host GPU through (Linux x86_64, NVIDIA).", "$ref": "#/definitions/boolOrExpr", "default": false },
+        "fuse": { "description": "`false` disables FUSE for this sandbox. Defaults to the `sandbox.fuse` setting.", "$ref": "#/definitions/boolOrExpr" },
+        "nested": { "description": "Nested virtualization (macOS on Apple Silicon M3 or newer).", "$ref": "#/definitions/boolOrExpr" },
+        "usb": { "description": "USB device selectors to pass through.", "type": "array", "items": { "type": "string" } },
+        "writableEnvFiles": {
+          "description": "Let the sandbox edit its own environment files. By default they are mounted read-only, because they decide what runs on the host. Local sandboxes only.",
+          "$ref": "#/definitions/boolOrExpr",
+          "default": false
+        }
+      }
+    },
+    "secrets": {
+      "description": "Secrets provisioned into the credential store, scoped to this sandbox; `sbx env rm` removes them. Keys are service names (the `service` of a kit's credential@1). A credential already in the global store (`sbx secret ls`) needs no entry: a binding alone approves its use.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/secret" }
+    },
+    "bindings": {
+      "description": "Per-service approval of a credential mechanism and the domains the proxy may use it on. Merged into the global sbx credentials.yaml; they outlive `sbx env rm` unless you pass `--prune-bindings`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "apiKey": {
+            "description": "Inject the stored secret for this service into requests to `domains`. The kit's credential@1 domain list is the ceiling.",
+            "$ref": "#/definitions/bindingDomains"
+          },
+          "oauth": {
+            "description": "Approve OAuth for this service. `domains` is the token endpoint host plus the resource hosts. Login is a manual step on the host.",
+            "$ref": "#/definitions/bindingDomains"
+          }
+        }
+      }
+    },
+    "registries": {
+      "description": "Pull credentials for private kit or image registries, keyed by registry host name, resolved once at create. `docker.io` also covers `dhi.io`. Local sandboxes only.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["secret"],
+        "properties": {
+          "secret": { "description": "Password or token.", "$ref": "#/definitions/secretSource" },
+          "username": { "description": "User name. Omit for token-only authentication.", "$ref": "#/definitions/secretSource" }
+        }
+      },
+      "examples": [{ "ghcr.io": { "secret": { "command": "gh auth token" } } }]
+    },
+    "mcp": {
+      "description": "MCP servers to register. Registrations are host-global, and `sbx env rm` leaves them. Local sandboxes only.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "servers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "oneOf": [{ "required": ["url"] }, { "required": ["command"] }],
+            "properties": {
+              "name": { "description": "Server name.", "$ref": "#/definitions/nonEmptyString" },
+              "url": { "description": "Remote server URL, registry or OCI reference. Exactly one of `url` and `command`.", "$ref": "#/definitions/nonEmptyString" },
+              "command": { "description": "Local stdio server command. Exactly one of `url` and `command`.", "$ref": "#/definitions/nonEmptyString" },
+              "args": { "description": "Arguments for `command`.", "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "ports": {
+      "description": "Publish sandbox ports on the host. Local sandboxes only.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sandbox"],
+        "properties": {
+          "sandbox": { "description": "Port inside the sandbox (1–65535).", "$ref": "#/definitions/portOrExpr" },
+          "host": {
+            "description": "Host port. 0 or omitted means an ephemeral port.",
+            "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 65535 }, { "$ref": "#/definitions/expr" }]
+          },
+          "protocol": {
+            "description": "Defaults to `tcp4` (`tcp6` with an IPv6 `hostIP`).",
+            "anyOf": [{ "enum": ["tcp", "tcp4", "tcp6", "udp", "udp4", "udp6"] }, { "$ref": "#/definitions/expr" }]
+          },
+          "hostIP": { "description": "Host address to bind. Empty means loopback.", "type": "string" }
+        }
+      }
+    },
+    "lifecycle": {
+      "description": "Commands that run on the host, as you, outside the sandbox. They are part of the plan you approve and do not see `env` or any secrets. Lists from several files concatenate (base layer first).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "initialize": {
+          "description": "Before anything is resolved. Runs on create and on attach, so it must be idempotent.",
+          "$ref": "#/definitions/lifecycleCommands"
+        },
+        "postCreate": {
+          "description": "After the sandbox exists, before attaching.",
+          "$ref": "#/definitions/lifecycleCommands"
+        },
+        "preRemove": {
+          "description": "Before `sbx env rm` deletes the sandbox; `sbx env exec` still works.",
+          "$ref": "#/definitions/lifecycleCommands"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "identifier": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+    "expr": {
+      "description": "A `${{ … }}` substitution, e.g. `${{ env.args.port }}`.",
+      "type": "string",
+      "pattern": "^\\s*\\$\\{\\{.*\\}\\}\\s*$"
+    },
+    "boolOrExpr": { "anyOf": [{ "type": "boolean" }, { "$ref": "#/definitions/expr" }] },
+    "intOrExpr": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "$ref": "#/definitions/expr" }] },
+    "portOrExpr": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 65535 }, { "$ref": "#/definitions/expr" }] },
+    "argv": { "type": "array", "items": { "type": "string" } },
+    "envArg": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": { "type": "string" },
+        "default": { "description": "Default value. Mutually exclusive with `required: true`.", "type": "string" },
+        "required": { "description": "The caller must supply a value. Mutually exclusive with `default`.", "type": "boolean", "default": false },
+        "enum": { "description": "Allowed values. Mutually exclusive with `pattern`.", "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "pattern": { "description": "RE2 regular expression the whole value must match. Mutually exclusive with `enum`.", "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["default"], "not": { "properties": { "required": { "const": true } }, "required": ["required"] } },
+        { "required": ["required"], "properties": { "required": { "const": true } }, "not": { "required": ["default"] } }
+      ],
+      "not": { "required": ["enum", "pattern"] }
+    },
+    "kit": {
+      "oneOf": [
+        {
+          "description": "Kit source: an OCI reference (`sbx/gh:2.103.2`, optionally `@sha256:…`), a local directory or ZIP (`./kits/tool`, `../x`, `*.zip`), or a git source (`git+https://…#dir=kits/tool`). A bare `kits/tool` is read as a registry reference.",
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source"],
+          "properties": {
+            "source": {
+              "description": "Kit source: an OCI reference, a local directory or ZIP, or a git source.",
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "args": {
+              "description": "Values for arguments the kit declares (bare names, no `kit.` prefix). Published (OCI) kits accept only create-phase arguments.",
+              "type": "object",
+              "additionalProperties": { "type": ["string", "number", "boolean"] }
+            }
+          }
+        }
+      ]
+    },
+    "secretSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["value"] }, { "required": ["ref"] }, { "required": ["command"] }],
+      "properties": {
+        "value": { "description": "Literal value. Visible to anyone who can read the file: never commit a real secret this way.", "type": "string" },
+        "ref": { "description": "Vault reference resolved at use time, e.g. `op://Vault/item/field` or a cloud secret ARN. Preferred.", "type": "string" },
+        "command": { "description": "Host shell command whose stdout is the secret, e.g. `gh auth token`.", "type": "string" }
+      }
+    },
+    "secret": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["value"] }, { "required": ["ref"] }, { "required": ["command"] }],
+      "properties": {
+        "value": { "description": "Literal value. Visible to anyone who can read the file: never commit a real secret this way.", "type": "string" },
+        "ref": { "description": "Vault reference resolved at use time, e.g. `op://Vault/item/field` or a cloud secret ARN. Preferred.", "type": "string" },
+        "command": { "description": "Host shell command whose stdout is the secret, e.g. `gh auth token`.", "type": "string" },
+        "noVerify": { "description": "Skip the one-shot resolve check when provisioning. Not with `snapshot`.", "type": "boolean", "default": false },
+        "refresh": { "description": "Re-resolution policy for `ref`/`command`, e.g. `on-demand` or `55m`. Not with `snapshot`.", "type": "string", "examples": ["on-demand", "55m"] },
+        "backend": { "description": "Resolver for `ref`.", "enum": ["sdk", "cli"] },
+        "snapshot": { "description": "Store the value taken at create time as a literal. Needs `ref` or `command`; not with `refresh` or `noVerify`.", "type": "boolean", "default": false }
+      },
+      "if": { "properties": { "snapshot": { "const": true } }, "required": ["snapshot"] },
+      "then": {
+        "not": { "anyOf": [{ "required": ["refresh"] }, { "required": ["noVerify"] }, { "required": ["value"] }] }
+      }
+    },
+    "bindingDomains": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domains"],
+      "properties": {
+        "domains": { "description": "Host names the proxy may use the credential on.", "type": "array", "items": { "$ref": "#/definitions/nonEmptyString" } }
+      }
+    },
+    "lifecycleCommands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command"],
+        "properties": {
+          "command": { "description": "Runs under `sh -c` (`cmd /c` on Windows). Sees SBX_LIFECYCLE_PHASE, SBX_ENV_FILE, SBX_ENV_FILES, SBX_ENV_DIR, SBX_SANDBOX_NAME, SBX_AGENT and SBX_WORKSPACE.", "$ref": "#/definitions/nonEmptyString" },
+          "name": { "description": "Label shown in the plan. Defaults to the command text.", "type": "string" },
+          "workdir": { "description": "Working directory. Defaults to the project directory.", "type": "string" },
+          "timeout": { "description": "Duration such as `90s` or `5m`. Unbounded by default.", "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$|^\\$\\{\\{" }
+        }
+      }
+    }
+  }
+}

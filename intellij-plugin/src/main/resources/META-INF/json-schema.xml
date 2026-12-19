@@ -1,0 +1,6 @@
+<!-- Loaded only when the JSON plugin is installed (it is bundled with IntelliJ IDEA). -->
+<idea-plugin>
+    <extensions defaultExtensionNs="JavaScript">
+        <JsonSchema.ProviderFactory implementation="de.javamark.agentsandbox.schema.SandboxSchemaProviderFactory"/>
+    </extensions>
+</idea-plugin>

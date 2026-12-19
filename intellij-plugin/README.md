@@ -17,6 +17,8 @@ program, token or browser.
 | **Guide** | How to work with a sandbox, and what the agent may do. |
 
 Also:
+- **Completion and validation for `sbxenv.yaml`** and kit descriptors in the YAML editor (keys, values, hover docs,
+  errors while you type), through bundled JSON schemas. See [schemas](src/main/resources/schemas/README.md).
 - A **banner** when the open project has no sandbox yet, and a **status bar icon** with the state of the project's sandbox.
 - **New repository?** Clone with IntelliJ (*File › New › Project from Version Control*), then open the folder and create a sandbox
   for it. Your Git credentials stay on your Mac.

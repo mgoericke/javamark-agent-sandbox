@@ -35,6 +35,8 @@ dependencies {
         val localIde = providers.gradleProperty("localIdePath").orNull
         if (!localIde.isNullOrBlank() && file(localIde).exists()) local(localIde) else intellijIdea("2025.3")
         bundledPlugin("org.jetbrains.plugins.terminal")
+        // JSON schema support for the YAML editor (optional dependency, see json-schema.xml).
+        bundledPlugin("com.intellij.modules.json")
     }
     testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
