@@ -1,11 +1,14 @@
 name: CI
 
 # Runs on every PR, so the required check "CI result" always reports. The
-# "changes" job decides which builds actually run.
+# "changes" job decides which builds actually run. workflow_dispatch builds
+# everything; the sbx watch workflow uses it for its PRs, because pushes made
+# with GITHUB_TOKEN do not trigger pull_request runs.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
+        if: github.event_name != 'workflow_dispatch'
         id: filter
         with:
           filters: |
@@ -32,7 +36,7 @@ jobs:
 
   plugin:
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: needs.changes.outputs.plugin == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -52,7 +56,7 @@ jobs:
 
   web-ui:
     needs: changes
-    if: needs.changes.outputs.webui == 'true'
+    if: needs.changes.outputs.webui == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

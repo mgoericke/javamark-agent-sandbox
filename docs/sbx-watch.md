@@ -1,0 +1,60 @@
+# Keeping up with new sbx releases
+
+The plugin and the web UI call the sbx command line and read its output. When Docker changes a command, a flag or
+the `--json` output, they can break. The workflow [`sbx-watch.yml`](../.github/workflows/sbx-watch.yml) watches for
+that and prepares the fix as a pull request.
+
+## How it works
+
+The sbx version this repository was last adapted to is in [`.github/sbx-version`](../.github/sbx-version).
+
+Every day at 05:17 UTC (and on demand under **Actions → sbx watch → Run workflow**):
+
+1. **check** asks [docker/sbx-releases](https://github.com/docker/sbx-releases/releases) for the latest stable
+   release (pre-releases are ignored). If it is not newer than `.github/sbx-version`, or a PR for that version
+   exists already (open, merged or closed), the run stops here.
+2. **agent** downloads the Linux build of both versions and writes the `--help` text of every sbx command into a
+   file ([`cli-help.sh`](../.github/sbx-watch/cli-help.sh)); only `--help` runs, no login and no sandbox.
+   It diffs the two, collects Docker's release notes in between and hands both to
+   [Claude Code](https://github.com/anthropics/claude-code-action) with the instructions in
+   [`prompt.md`](../.github/sbx-watch/prompt.md). Claude adapts the plugin and the web UI and runs
+   [`run-tests.sh`](../.github/sbx-watch/run-tests.sh) (the same builds and tests as CI) until they pass.
+   This job only has a read-only token, so it cannot push anything.
+3. **pr** applies Claude's changes (never anything under `.github/`) on the branch `sbx-update/v<version>`,
+   bumps `.github/sbx-version`, opens the PR, assigns it to the repository owner and starts CI on it.
+   Open PRs for older sbx versions are closed as superseded.
+
+If nothing needs to change, the PR only bumps the version file and is titled
+`chore: confirm compatibility with sbx <version>`. Otherwise Claude picks a Conventional Commits title such as
+`fix(plugin): read the renamed workspace field`, which releases a patch version after merging.
+
+The PR body contains Claude's summary, a checklist and the full `--help` diff. **Always test by hand with a real
+sandbox before merging**: the agent cannot start sandboxes, so it only sees what the help text and the release notes
+say.
+
+## Setup
+
+Two things only the repository owner can do in the GitHub settings:
+
+1. **Secret** under *Settings → Secrets and variables → Actions → New repository secret*, one of:
+   - `ANTHROPIC_API_KEY`: an API key from the [Claude Console](https://console.anthropic.com/). Best a key just
+     for this workflow, with a spend limit.
+   - `CLAUDE_CODE_OAUTH_TOKEN`: uses your Claude Pro/Max subscription instead. Create it locally with
+     `claude setup-token`.
+2. **Let Actions open PRs** under *Settings → Actions → General → Workflow permissions*: tick
+   *Allow GitHub Actions to create and approve pull requests*. (The workflow never approves or merges anything.)
+
+Until Docker publishes a version newer than the one in `.github/sbx-version`, a run only does the check and stops.
+
+## Good to know
+
+- **CI on these PRs:** pushes and PRs made with the workflow token do not trigger other workflows. That is why
+  the workflow starts CI itself (`workflow_dispatch`); the required check "CI result" then shows up on the PR as
+  usual. If you push to the branch yourself, CI runs normally.
+- **Running again:** start the workflow with `force` (and the version). An open PR for that version is updated,
+  otherwise a new one is opened.
+- **Untrusted input:** the release notes and the help text come from Docker and are passed to Claude as data. Claude
+  can only edit files and run the test script; the token in that job is read-only, and changes to `.github/` are
+  dropped. A human reviews every PR before it is merged.
+- **Costs:** one run per sbx release, typically a few minutes of Claude time. Days without a new release cost nothing
+  but a few seconds of Actions time.
