@@ -22,6 +22,7 @@ jobs:
       plugin: ${{ steps.filter.outputs.plugin }}
       webui: ${{ steps.filter.outputs.webui }}
       schemas: ${{ steps.filter.outputs.schemas }}
+      kits: ${{ steps.filter.outputs.kits }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
@@ -31,6 +32,7 @@ jobs:
             plugin: ["intellij-plugin/**", ".github/workflows/ci.yml"]
             webui: ["web-ui/**", ".github/workflows/ci.yml"]
             schemas: ["intellij-plugin/src/main/resources/schemas/**", "intellij-plugin/src/test/resources/sbxenv/**", "kits/**", ".github/scripts/check_schemas.py", ".github/workflows/ci.yml"]
+            kits: ["kits/**", "tools/**", ".github/workflows/ci.yml"]
 
   plugin:
     needs: changes
@@ -85,15 +87,37 @@ jobs:
       - run: pip install jsonschema pyyaml
       - run: python .github/scripts/check_schemas.py
 
+  # Builds every kit the way sbx does (Docker's kit frontend checks the descriptor strictly) and tests the host tools.
+  kits:
+    needs: changes
+    if: needs.changes.outputs.kits == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build kits
+        run: |
+          for dir in kits/*/; do
+            name=$(basename "$dir")
+            [ -f "$dir$name.yaml" ] || continue
+            echo "::group::$name"
+            docker buildx build "$dir" -f "$dir$name.yaml" --platform linux/amd64
+            echo "::endgroup::"
+          done
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m unittest discover -v tools/egress-diary
+
   # The one check that branch protection requires: passes when no build failed
   # (skipped builds count as passed).
   result:
     name: CI result
     if: always()
-    needs: [changes, plugin, web-ui, schemas]
+    needs: [changes, plugin, web-ui, schemas, kits]
     runs-on: ubuntu-latest
     steps:
       - name: Check builds
         run: |
-          echo "changes=${{ needs.changes.result }} plugin=${{ needs.plugin.result }} web-ui=${{ needs.web-ui.result }} schemas=${{ needs.schemas.result }}"
+          echo "changes=${{ needs.changes.result }} plugin=${{ needs.plugin.result }} web-ui=${{ needs.web-ui.result }} schemas=${{ needs.schemas.result }} kits=${{ needs.kits.result }}"
           test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = false

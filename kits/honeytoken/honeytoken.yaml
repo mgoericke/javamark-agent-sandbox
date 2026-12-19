@@ -1,0 +1,35 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Honeytoken
+description: Fake but real-looking credentials that point to a trap domain, so any attempt to use them shows up as blocked in sbx policy log
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: honeytoken.dockerfile
+
+args:
+  trapDomain:
+    description: Domain the fake credentials point to. The kit blocks it; every request to it is a sign that someone used a honeytoken.
+    default: corp.internal
+    # Goes into a shell command and into network rules, so only plain host name characters.
+    pattern: '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
+
+capabilities:
+  # Deny wins over every allow rule, also over a broad one such as "*". The trap hosts all have exactly one label
+  # in front of the trap domain, so "*.<domain>" covers them.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        deny:
+          - ${{ kit.args.trapDomain }}
+          - "*.${{ kit.args.trapDomain }}"
+      runtime:
+        deny:
+          - ${{ kit.args.trapDomain }}
+          - "*.${{ kit.args.trapDomain }}"
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Plant fake credentials in the agent's home folder
+          user: "0"
+          command: sh /opt/honeytoken-kit/plant.sh '${{ kit.args.trapDomain }}'

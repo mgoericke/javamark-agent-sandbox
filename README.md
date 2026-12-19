@@ -202,7 +202,8 @@ right away, and the other way round.
 | --- | --- |
 | [`intellij-plugin/`](intellij-plugin/) | Tool window, sandbox management, MCP filter `idea-safe` (Kotlin, Gradle) |
 | [`web-ui/`](web-ui/) | Local web UI for any editor (Node/TypeScript, no runtime dependencies) |
-| [`kits/`](kits/) | sbx kits to use in your sandboxes, with examples: Java, Node.js, Python, Go and Rust |
+| [`kits/`](kits/) | sbx kits to use in your sandboxes, with examples: Java, Node.js, Python, Go and Rust, plus honeytoken, undo, quality gate, offline and house rules |
+| [`tools/`](tools/) | Host-side helpers, such as the [egress diary](tools/egress-diary/) |
 | [`docs/`](docs/) | Background and research, see [docs/README.md](docs/README.md) |
 
 ## Roadmap

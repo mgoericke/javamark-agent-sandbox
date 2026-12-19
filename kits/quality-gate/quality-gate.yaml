@@ -1,0 +1,47 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Quality gate
+description: gitleaks and your own checks as a Git pre-commit hook, plus an on-demand mutation test run, so the agent has to show its tests catch something
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: quality-gate.dockerfile
+
+args:
+  gitleaks:
+    description: gitleaks release to install
+    default: "8.30.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    buildArg: GITLEAKS
+  check:
+    description: Command that must pass before every commit, run in the repository root, e.g. "mvn -q -B verify" or "npm test"
+    default: ""
+    # Goes into a shell command in single quotes.
+    pattern: "^[^']*$"
+  mutation:
+    description: Mutation test command for `quality-gate --mutation`, e.g. PIT or Stryker. Too slow for every commit, so it runs on demand.
+    default: ""
+    pattern: "^[^']*$"
+  context_delivery:
+    description: How the agent reads this kit's guidance
+    default: progressive
+    enum: [progressive, inline]
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Turn on the pre-commit hook for every repository in the sandbox
+          user: "0"
+          command: sh /opt/quality-gate/setup.sh '${{ kit.args.check }}' '${{ kit.args.mutation }}'
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: ${{ kit.args.context_delivery }}
+      content: |
+        Every `git commit` in this sandbox runs a quality gate: gitleaks on the staged changes, then the project's
+        check command if one is configured. Run `quality-gate` yourself to see the result before you commit.
+
+        - Never bypass it with `--no-verify` or by changing `core.hooksPath`. If it fails, fix the cause.
+        - If gitleaks reports a false positive, add the finding's fingerprint to `.gitleaksignore` and say so.
+        - Before you call a change done, run `quality-gate --mutation` when it is configured. Surviving mutants mean
+          the tests run the code without checking what it does: add or sharpen assertions until they are killed.

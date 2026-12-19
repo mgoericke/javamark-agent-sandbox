@@ -1,0 +1,33 @@
+#!/bin/sh
+# quality-gate            scan uncommitted changes for secrets and run the check command
+# quality-gate --staged   the same for the staged changes only (what the pre-commit hook runs)
+# quality-gate --mutation also run the mutation test command
+set -eu
+
+mode=${1:-all}
+root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+cd "$root"
+
+read_cmd() { [ -f "/etc/quality-gate/$1" ] && sed -n '1p' "/etc/quality-gate/$1" || true; }
+fail() { echo "quality-gate: $1" >&2; exit 1; }
+
+echo "quality-gate: gitleaks" >&2
+if [ "$mode" = "--staged" ]; then
+  gitleaks git --pre-commit --staged --redact --no-banner . || fail "gitleaks found secrets in the staged changes"
+else
+  gitleaks git --pre-commit --redact --no-banner . || fail "gitleaks found secrets in the uncommitted changes"
+fi
+
+check=$(read_cmd check)
+if [ -n "$check" ]; then
+  echo "quality-gate: $check" >&2
+  sh -c "$check" || fail "check failed: $check"
+fi
+
+if [ "$mode" = "--mutation" ]; then
+  mutation=$(read_cmd mutation)
+  [ -n "$mutation" ] || fail "no mutation test command configured (kit argument quality-gate.mutation)"
+  echo "quality-gate: $mutation" >&2
+  sh -c "$mutation" || fail "mutation tests failed: $mutation"
+fi
+echo "quality-gate: passed" >&2
