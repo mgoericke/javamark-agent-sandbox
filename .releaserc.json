@@ -1,0 +1,28 @@
+{
+  "branches": ["main"],
+  "tagFormat": "plugin-v${version}",
+  "plugins": [
+    ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
+    ["@semantic-release/release-notes-generator", { "preset": "conventionalcommits" }],
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "cd intellij-plugin && ./gradlew test buildPlugin -PlocalIdePath= -PpluginVersion=${nextRelease.version} --console=plain"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          {
+            "path": "intellij-plugin/build/distributions/agent-sandbox-intellij-*.zip",
+            "label": "IntelliJ plugin ZIP (Settings › Plugins › ⚙ › Install Plugin from Disk…)"
+          }
+        ],
+        "successComment": false,
+        "failComment": false,
+        "releasedLabels": false
+      }
+    ]
+  ]
+}

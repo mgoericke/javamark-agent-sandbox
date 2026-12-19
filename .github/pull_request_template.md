@@ -18,4 +18,4 @@
 - [ ] `./gradlew test` (plugin)
 - [ ] `npm run typecheck` (web UI)
 - [ ] by hand with a real sbx sandbox, like this: …
-- [ ] CHANGELOG updated under "Unreleased"
+- [ ] PR title follows [Conventional Commits](../CONTRIBUTING.md#commit-messages), e.g. `feat(plugin): …` (it decides the release)

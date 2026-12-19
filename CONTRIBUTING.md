@@ -44,8 +44,28 @@ npm start               # demo mode with sample data; add -- --backend sbx to us
 - **Never read or log secrets:** values go to sbx via stdin only and are never read back.
 - **Tests:** changes to the filter need tests in `intellij-plugin/src/test`.
 - **Language:** docs, UI texts, code and commit messages are in English. Translations of the UI are welcome.
-- **Commits:** a short subject line in the imperative or as a summary, e.g. "Plugin: secrets per sandbox".
-  Anything that changes for users goes into the [CHANGELOG](CHANGELOG.md) under "Unreleased".
+- **Commits:** follow [Conventional Commits](#commit-messages). Releases and release notes are generated from them.
+
+## Commit messages
+
+Releases are made automatically from the commit messages on `main`
+([Conventional Commits](https://www.conventionalcommits.org/)). PRs are squash-merged, so the **PR title** becomes the
+commit on `main`; a check makes sure it fits the format:
+
+```text
+<type>(<optional scope>): <subject in lowercase, imperative>
+```
+
+| Type | Example | Release |
+|---|---|---|
+| `feat` | `feat(plugin): choose kits when creating a sandbox` | minor (0.7.1 → 0.8.0) |
+| `fix` | `fix(web-ui): keep the token after a reload` | patch (0.8.0 → 0.8.1) |
+| `perf` | `perf(plugin): list sandboxes without blocking the UI` | patch |
+| `docs`, `refactor`, `test`, `build`, `ci`, `chore` | `docs: explain sbxenv.yaml` | none |
+| `!` after the type, or a `BREAKING CHANGE:` footer | `feat(plugin)!: drop IntelliJ 2025.3` | major |
+
+Scopes in use: `plugin`, `web-ui`, `kits`, `docs`. `feat` and `fix` show up in the release notes, so write the subject
+for users.
 
 ## Pull requests
 

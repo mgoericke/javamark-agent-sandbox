@@ -1,0 +1,10 @@
+{
+  "name": "agent-sandbox-release",
+  "private": true,
+  "description": "Tools for the release workflow (.github/workflows/release.yml). Not part of the plugin or the web UI.",
+  "devDependencies": {
+    "@semantic-release/exec": "7.1.0",
+    "conventional-changelog-conventionalcommits": "9.3.1",
+    "semantic-release": "25.0.9"
+  }
+}
