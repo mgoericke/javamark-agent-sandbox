@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "com.docker.sandbox/port@1",
+  "description": "Config schema for one port need: an in-container port to publish. The host side of any binding is the host's answer, never part of the request. Instance-shaped, keyed by container port and transport. The @1 names the capability contract, including this config schema and observable behavior. RELEASES.md defines when versions move and the maintainer-approved draft-stage exception.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "container": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "$ref": "../../definitions/kit-arg.schema.json#/definitions/whole"
+        }
+      ]
+    },
+    "transport": {
+      "anyOf": [
+        {
+          "enum": [
+            "tcp",
+            "udp"
+          ]
+        },
+        {
+          "$ref": "../../definitions/kit-arg.schema.json#/definitions/bearing"
+        }
+      ]
+    },
+    "family": {
+      "description": "The address families the service answers on inside the container: one of them, or dual for both. Omitted is ipv4 once the set is composed; an omitted family yields to another Kit's stated one for the same port.",
+      "anyOf": [
+        {
+          "enum": [
+            "ipv4",
+            "ipv6",
+            "dual"
+          ]
+        },
+        {
+          "$ref": "../../definitions/kit-arg.schema.json#/definitions/bearing"
+        }
+      ]
+    }
+  }
+}

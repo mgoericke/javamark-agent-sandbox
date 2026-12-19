@@ -1,0 +1,3 @@
+schemaVersion: "1"
+agent: claude
+mcp: {servers: [{name: a, url: u, command: c}]}

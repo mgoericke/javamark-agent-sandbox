@@ -9,11 +9,14 @@
       <li>Manage secrets (the sandbox only sees placeholders) and allowed domains, and see blocked requests.</li>
       <li>Filtered, token-protected MCP endpoint: sandboxes get safe IDE features (search, problems, refactorings)
           confined to their own project. Terminal, run configurations, debugger, build and database stay blocked.</li>
+      <li>Completion, documentation and validation for <code>sbxenv.yaml</code> and kit descriptors in the YAML editor.</li>
     </ul>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>org.jetbrains.plugins.terminal</depends>
+    <!-- Completion, docs and validation for sbxenv.yaml and kit descriptors in the YAML editor. -->
+    <depends optional="true" config-file="json-schema.xml">com.intellij.modules.json</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="Agent Sandbox" anchor="right" icon="/icons/sandbox.svg"

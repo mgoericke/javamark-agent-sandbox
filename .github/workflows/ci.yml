@@ -21,6 +21,7 @@ jobs:
     outputs:
       plugin: ${{ steps.filter.outputs.plugin }}
       webui: ${{ steps.filter.outputs.webui }}
+      schemas: ${{ steps.filter.outputs.schemas }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
@@ -29,6 +30,7 @@ jobs:
           filters: |
             plugin: ["intellij-plugin/**", ".github/workflows/ci.yml"]
             webui: ["web-ui/**", ".github/workflows/ci.yml"]
+            schemas: ["intellij-plugin/src/main/resources/schemas/**", "intellij-plugin/src/test/resources/sbxenv/**", "kits/**", ".github/scripts/check_schemas.py", ".github/workflows/ci.yml"]
 
   plugin:
     needs: changes
@@ -69,15 +71,29 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  # sbxenv.yaml and kit files in the repo, and the schema test fixtures, against the bundled schemas.
+  schemas:
+    needs: changes
+    if: needs.changes.outputs.schemas == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install jsonschema pyyaml
+      - run: python .github/scripts/check_schemas.py
+
   # The one check that branch protection requires: passes when no build failed
   # (skipped builds count as passed).
   result:
     name: CI result
     if: always()
-    needs: [changes, plugin, web-ui]
+    needs: [changes, plugin, web-ui, schemas]
     runs-on: ubuntu-latest
     steps:
       - name: Check builds
         run: |
-          echo "changes=${{ needs.changes.result }} plugin=${{ needs.plugin.result }} web-ui=${{ needs.web-ui.result }}"
+          echo "changes=${{ needs.changes.result }} plugin=${{ needs.plugin.result }} web-ui=${{ needs.web-ui.result }} schemas=${{ needs.schemas.result }}"
           test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = false
