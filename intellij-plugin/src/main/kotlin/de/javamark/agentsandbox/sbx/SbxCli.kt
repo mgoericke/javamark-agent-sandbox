@@ -2,8 +2,6 @@ package de.javamark.agentsandbox.sbx
 
 import de.javamark.agentsandbox.msg
 import com.google.gson.JsonParser
-import java.io.File
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
@@ -23,19 +21,17 @@ class SbxException(message: String) : Exception(message)
  */
 object SbxCli {
 
-    private val CANDIDATES = listOf("/opt/homebrew/bin/sbx", "/usr/local/bin/sbx", "${System.getProperty("user.home")}/.local/bin/sbx")
-
     /** Path from the plugin settings; empty means search the usual places. */
     @Volatile var configuredPath: () -> String = { "" }
 
+    @Volatile internal var locator = SbxLocator()
+
     fun executable(): String {
-        configuredPath().takeIf { it.isNotBlank() }?.let { return it }
-        CANDIDATES.firstOrNull { Files.isExecutable(Path.of(it)) }?.let { return it }
-        System.getenv("PATH")?.split(File.pathSeparator)?.forEach { dir ->
-            val f = Path.of(dir, "sbx")
-            if (Files.isExecutable(f)) return f.toString()
+        val configured = configuredPath().trim()
+        if (configured.isNotEmpty()) {
+            return locator.resolveConfigured(configured)?.toString() ?: throw SbxException(msg("sbx.configuredMissing", configured))
         }
-        throw SbxException(msg("sbx.notFound"))
+        return locator.find()?.toString() ?: throw SbxException(msg("sbx.notFound"))
     }
 
     fun run(args: List<String>, stdin: String? = null, timeoutSec: Long = 60, cwd: Path? = null): String {

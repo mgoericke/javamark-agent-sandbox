@@ -25,6 +25,7 @@ import {
   type SandboxStatus,
   type SecretInfo,
 } from "./types.ts";
+import { findSbx, sbxMissingHint } from "./sbx-bin.ts";
 
 /**
  * Docker Sandboxes (sbx) behind the SandboxBackend interface.
@@ -81,7 +82,7 @@ export class SbxBackend implements SandboxBackend {
   /** Notes typed in the UI for domains; sbx itself has no field for them. Kept only for this run. */
   private readonly domainNotes = new Map<string, string>();
 
-  constructor(bin = process.env.SBX_BIN || "sbx") {
+  constructor(bin = findSbx()) {
     this.bin = bin;
   }
 
@@ -96,7 +97,7 @@ export class SbxBackend implements SandboxBackend {
         (err, stdout, stderr) => {
           if (!err) return resolvePromise(stdout);
           if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-            return reject(new UserError("sbx is not installed (brew install --cask docker/tap/sbx)", 503));
+            return reject(new UserError(sbxMissingHint(this.bin), 503));
           }
           reject(new UserError(cliError(stderr || stdout || err.message), 502));
         },

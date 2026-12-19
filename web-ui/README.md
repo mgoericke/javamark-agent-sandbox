@@ -25,7 +25,7 @@ npm start -- --backend sbx      # opens the browser at http://127.0.0.1:7420/#to
 | `AGENT_SANDBOX_WORKSPACE` | Default folder for repository clones (otherwise `~/agent-sandbox/workspaces`) |
 | `AGENT_SANDBOX_TERMINAL` | `ghostty` instead of Terminal.app for "Open in Terminal" |
 | `AGENT_SANDBOX_IDE_APP` | IDE app for "Open in IntelliJ" (default `IntelliJ IDEA`) |
-| `SBX_BIN` | Path to the sbx binary |
+| `SBX_BIN` | Path to the sbx binary or its folder. Usually not needed: the UI also looks in the install folders (`/opt/homebrew/bin`, `%LOCALAPPDATA%\DockerSandboxes\bin` on Windows), even if PATH is out of date |
 
 On start, the UI writes its port and token to `~/.config/agent-sandbox/ui.json` (readable only by you) and
 deletes the file when it exits.
