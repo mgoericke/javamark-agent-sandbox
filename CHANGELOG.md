@@ -22,6 +22,11 @@ versions follow [Semantic Versioning](https://semver.org/). The version number i
 
 - Docs, issue and PR templates and the web UI are now in English.
 
+### Removed
+
+- IntelliJ plugin: "Clone repo". IntelliJ can do this itself: clone with *Get from VCS*, then create a sandbox for the
+  project. The web UI can still clone repositories.
+
 ### Kits
 
 - New folder `kits/` with a Java kit (JDK 17, 21 or 25, Maven, optional Gradle), usage guide and `sbxenv.yaml` examples.

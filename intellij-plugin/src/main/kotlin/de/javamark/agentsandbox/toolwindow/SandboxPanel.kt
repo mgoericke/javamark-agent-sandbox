@@ -16,6 +16,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.util.concurrency.AppExecutorUtil
@@ -36,12 +38,8 @@ import de.javamark.agentsandbox.sbx.EnvStart
 import de.javamark.agentsandbox.sbx.EnvStarts
 import de.javamark.agentsandbox.sbx.SbxCli
 import de.javamark.agentsandbox.sbx.SbxSandbox
-import de.javamark.agentsandbox.sbx.Repos
 import de.javamark.agentsandbox.sbx.SbxKits
 import de.javamark.agentsandbox.sbx.SbxPolicy
-import com.intellij.ide.impl.ProjectUtil
-import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.openapi.progress.Task
 import de.javamark.agentsandbox.settings.SandboxConfigurable
 import de.javamark.agentsandbox.settings.SandboxSettings
 import java.awt.BorderLayout
@@ -80,7 +78,6 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     private val banner = EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
         text = msg("banner.text")
         createActionLabel(msg("banner.create")) { newSandbox() }
-        createActionLabel(msg("banner.clone")) { cloneRepo() }
         isVisible = false
     }
     private val status = JLabel().apply { border = JBUI.Borders.empty(4, 8) }
@@ -90,7 +87,6 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     init {
         val actions = DefaultActionGroup().apply {
             add(simple(msg("action.new"), AllIcons.General.Add) { newSandbox() })
-            add(simple(msg("action.clone"), AllIcons.Vcs.Clone) { cloneRepo() })
             add(simple(msg("action.refresh"), AllIcons.Actions.Refresh) { refresh() })
             addSeparator()
             add(action(msg("action.agent"), AllIcons.Actions.Execute, needsSelection = true) { openAgent(it) })
@@ -190,27 +186,6 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         terminal(msg("terminal.shell", sb.name), "${SbxCli.executable()} exec -it ${shellQuote(sb.name)} bash")
 
     private fun terminal(tab: String, command: String) = Ui.terminal(project, tab, command)
-
-    private fun cloneRepo() {
-        val dlg = CloneRepoDialog(project)
-        if (!dlg.showAndGet()) return
-        val url = dlg.repoUrl
-        val target = Repos.checkTarget(dlg.targetPath)
-        object : Task.Backgroundable(project, msg("clone.task", Repos.folderName(url), Repos.display(target)), true) {
-            override fun run(indicator: ProgressIndicator) {
-                indicator.isIndeterminate = true
-                Repos.clone(url, target)
-            }
-
-            override fun onSuccess() {
-                PendingSandbox.paths += target.toString()
-                ProjectUtil.openOrImport(target, null, true)
-            }
-
-            override fun onThrowable(error: Throwable) =
-                notify(msg("clone.failed", error.message ?: error.toString()), NotificationType.ERROR)
-        }.queue()
-    }
 
     /** The one way to start this project: from its sbxenv.yaml if there is one, otherwise from the dialog. */
     fun newSandbox() {
@@ -444,12 +419,18 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                     icon = SandboxIcons.statusDot(sb.status)
                     append(SandboxIcons.statusLabel(sb.status), SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, SandboxIcons.statusColor(sb.status)))
                 }
-                else -> append(sb.workspace?.let { Repos.display(Path.of(it)) } ?: "", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                else -> append(sb.workspace?.let { FileUtil.getLocationRelativeToUserHome(it) } ?: "", SimpleTextAttributes.GRAYED_ATTRIBUTES)
             }
         }
     }
 
     companion object {
+        /** Opens the tool window and starts the new-sandbox dialog. */
+        fun openNewSandbox(project: Project) {
+            val tw = ToolWindowManager.getInstance(project).getToolWindow("Agent Sandbox") ?: return
+            tw.activate { tw.contentManager.contents.firstNotNullOfOrNull { it.component as? SandboxPanel }?.newSandbox() }
+        }
+
         private fun shellQuote(s: String) = Ui.shellQuote(s)
 
         private fun <T> col(name: String, get: (T) -> String) = object : ColumnInfo<T, String>(name) {

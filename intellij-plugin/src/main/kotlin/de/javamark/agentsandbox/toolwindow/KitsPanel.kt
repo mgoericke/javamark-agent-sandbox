@@ -141,7 +141,7 @@ class KitsPanel(private val project: Project) : SimpleToolWindowPanel(true, true
     }
 
     /** The same start as the + button in the Sandboxes tab. */
-    private fun runEnvFile() = withEnvFile { PendingSandbox.createFor(project) }
+    private fun runEnvFile() = withEnvFile { SandboxPanel.openNewSandbox(project) }
 
     private class SettingDialog(project: Project, private val setting: KitSetting) : DialogWrapper(project) {
         private val area = JBTextArea(SbxKits.toText(setting), if (setting.key == SbxKits.REGISTRY_MIRROR) 1 else 8, 50)
