@@ -68,11 +68,12 @@ Settings: *Settings › Tools › Agent Sandbox* (port, name in sbx, address of 
 
 ## Release
 
-Bump the version in `build.gradle.kts`, commit, then push a tag:
+Releases are automatic. After every merge to `main`, the *Release* workflow runs
+[semantic-release](https://semantic-release.gitbook.io/): it reads the commit messages since the last `plugin-v*` tag
+(see [Commit messages](../CONTRIBUTING.md#commit-messages)), works out the next version, builds and tests against
+IntelliJ 2025.3, creates the tag and a GitHub release with the ZIP and generated release notes. No version to bump,
+no tag to push.
 
-```bash
-git tag plugin-v0.8.0 && git push origin plugin-v0.8.0
-```
-
-The *Plugin release* workflow builds and tests against IntelliJ 2025.3 and attaches the ZIP to a GitHub release. It stops
-if the tag does not match the version. CI builds the plugin and the web UI only when something changed there.
+The plugin version is not stored in `build.gradle.kts`. The release passes `-PpluginVersion=<version>`; local builds
+take it from `git describe` (e.g. `0.8.0-3-gabc1234`). To see what would be released, run the *Release* workflow by
+hand with "dry run". CI builds the plugin and the web UI only when something changed there.

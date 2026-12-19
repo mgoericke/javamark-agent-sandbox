@@ -7,7 +7,14 @@ plugins {
 }
 
 group = "de.javamark"
-version = "0.7.1"
+// The version comes from the release tag: the release workflow passes -PpluginVersion=<version>.
+// Local builds use `git describe` (e.g. 0.8.0, or 0.8.0-3-gabc1234 three commits after it).
+version = providers.gradleProperty("pluginVersion").orElse(
+    providers.exec {
+        commandLine("git", "describe", "--tags", "--match", "plugin-v*")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.map { it.trim().removePrefix("plugin-v").ifEmpty { "0.0.0-dev" } }
+).get()
 
 repositories {
     mavenCentral()

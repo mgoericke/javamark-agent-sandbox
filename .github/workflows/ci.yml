@@ -1,11 +1,11 @@
 name: CI
 
+# Runs on every PR, so the required check "CI result" always reports. The
+# "changes" job decides which builds actually run.
 on:
   push:
     branches: [main]
-    paths: ["intellij-plugin/**", "web-ui/**", ".github/workflows/ci.yml"]
   pull_request:
-    paths: ["intellij-plugin/**", "web-ui/**", ".github/workflows/ci.yml"]
 
 permissions:
   contents: read
@@ -67,3 +67,16 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  # The one check that branch protection requires: passes when no build failed
+  # (skipped builds count as passed).
+  result:
+    name: CI result
+    if: always()
+    needs: [changes, plugin, web-ui]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check builds
+        run: |
+          echo "changes=${{ needs.changes.result }} plugin=${{ needs.plugin.result }} web-ui=${{ needs.web-ui.result }}"
+          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = false

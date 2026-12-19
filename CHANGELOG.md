@@ -1,7 +1,8 @@
 # Changelog
 
-All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-versions follow [Semantic Versioning](https://semver.org/). The version number is the IntelliJ plugin's.
+Changes up to 0.7.x. From the next release on, release notes are generated from the commit messages and published on
+[GitHub Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases). The entries under
+"Unreleased" are not released yet and will be part of the next release. The version number is the IntelliJ plugin's.
 
 ## [Unreleased]
 
