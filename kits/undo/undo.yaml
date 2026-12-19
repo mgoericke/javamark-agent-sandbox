@@ -1,0 +1,40 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Undo
+description: Snapshots the project into a hidden Git ref every few seconds while the agent works, so you can roll back without extra commits on your branches
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: undo.dockerfile
+
+args:
+  interval:
+    description: Seconds between two checks for changes. A snapshot is only taken when something changed.
+    default: "20"
+    pattern: '^[1-9][0-9]{0,3}$'
+  context_delivery:
+    description: How the agent reads this kit's guidance
+    default: progressive
+    enum: [progressive, inline]
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - description: Take snapshots of the project in the background
+          background: true
+          env: [WORKSPACE_DIR]
+          command: undo watch '${{ kit.args.interval }}'
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: ${{ kit.args.context_delivery }}
+      content: |
+        This sandbox keeps snapshots of the project in the Git ref refs/undo/snapshots, taken automatically
+        every few seconds when files change. They do not touch branches, the index or HEAD.
+
+        - `undo list` shows the latest snapshots, `undo diff <snapshot>` what changed since one.
+        - `undo restore <snapshot>` puts the files back as they were. It takes a snapshot first, so it can be undone too.
+        - `undo snapshot "<message>"` takes one right away, for example before a risky change.
+
+        Prefer `undo restore` over `git checkout`, `git reset --hard` or `git clean` when you need to throw away your
+        own changes: it keeps the user's uncommitted work recoverable.

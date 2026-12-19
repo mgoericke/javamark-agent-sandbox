@@ -1,0 +1,87 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Offline dependencies
+description: Downloads the project's dependencies once when the sandbox is created, then blocks package registries and code hosts for the agent
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: offline.dockerfile
+
+args:
+  prefetch:
+    description: auto downloads what the lock and build files in the project need; none only blocks the registries
+    default: auto
+    enum: [auto, none]
+
+capabilities:
+  # The hosts are open while the sandbox is created and closed for the agent. Deny wins, so this also overrides the
+  # allow rules of other kits (Java, Node, ...) and the global sbx policy. The agent's own API stays reachable.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          # npm, Yarn, pnpm
+          - registry.npmjs.org
+          - registry.yarnpkg.com
+          - repo.yarnpkg.com
+          # pip, uv
+          - pypi.org
+          - files.pythonhosted.org
+          # Maven, Gradle
+          - repo.maven.apache.org
+          - repo1.maven.org
+          - plugins.gradle.org
+          - plugins-artifacts.gradle.org
+          - services.gradle.org
+          - downloads.gradle.org
+          # Go
+          - proxy.golang.org
+          - sum.golang.org
+          - storage.googleapis.com
+          # Cargo
+          - crates.io
+          - index.crates.io
+          - static.crates.io
+          # Git dependencies and release downloads
+          - github.com
+          - codeload.github.com
+          - objects.githubusercontent.com
+          - release-assets.githubusercontent.com
+          - gitlab.com
+      runtime:
+        deny:
+          # npm, Yarn, pnpm
+          - registry.npmjs.org
+          - registry.yarnpkg.com
+          - repo.yarnpkg.com
+          # pip, uv
+          - pypi.org
+          - files.pythonhosted.org
+          # Maven, Gradle
+          - repo.maven.apache.org
+          - repo1.maven.org
+          - plugins.gradle.org
+          - plugins-artifacts.gradle.org
+          - services.gradle.org
+          - downloads.gradle.org
+          # Go
+          - proxy.golang.org
+          - sum.golang.org
+          - storage.googleapis.com
+          # Cargo
+          - crates.io
+          - index.crates.io
+          - static.crates.io
+          # Git dependencies and release downloads
+          - github.com
+          - codeload.github.com
+          - objects.githubusercontent.com
+          - release-assets.githubusercontent.com
+          - gitlab.com
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Download the project's dependencies and switch the package managers to offline mode
+          user: "1000"
+          env: [WORKSPACE_DIR, HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy]
+          command: sh /opt/offline-kit/prefetch.sh '${{ kit.args.prefetch }}'

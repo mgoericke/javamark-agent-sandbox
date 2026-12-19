@@ -6,6 +6,14 @@ without Java, for example; with the Java kit, every new sandbox has it from the 
 | Kit | Adds |
 | --- | --- |
 | [`java/`](java/) | JDK 21 (or 17, 25), Maven and, if wanted, Gradle |
+| [`honeytoken/`](honeytoken/) | Fake credentials that point to a blocked trap domain: a tripwire for data exfiltration |
+| [`undo/`](undo/) | Automatic snapshots of the project in a hidden Git ref, and `undo restore` to roll back |
+| [`quality-gate/`](quality-gate/) | gitleaks and your own checks as a pre-commit hook, mutation tests on demand |
+| [`offline/`](offline/) | Downloads dependencies when the sandbox is created, then blocks package registries for the agent |
+| [`house-rules/`](house-rules/) | Your working rules for Claude Code, Codex and OpenCode in one place |
+
+The [egress diary](../tools/egress-diary/) is not a kit: a kit cannot see sbx's proxy log from inside the sandbox.
+It is a small script on your computer, and pairs well with the honeytoken kit.
 
 Tested with sbx 0.57.0. Kits are still marked experimental in sbx.
 
@@ -63,6 +71,8 @@ Copy one of these into your project folder as `sbxenv.yaml` and change the name:
 | [`examples/maven/`](examples/maven/sbxenv.yaml) | Claude Code, JDK 21, Maven |
 | [`examples/gradle/`](examples/gradle/sbxenv.yaml) | Codex, JDK 25, Gradle, port 8080, 8 GB of memory |
 | [`examples/team/`](examples/team/sbxenv.yaml) | Kit from your own registry, Maven with your own repository |
+| [`examples/guarded/`](examples/guarded/sbxenv.yaml) | Java plus honeytoken, undo, quality gate, house rules, and the egress diary when the sandbox is removed |
+| [`examples/offline/`](examples/offline/sbxenv.yaml) | Java with dependencies downloaded up front and no package registries afterwards |
 
 The smallest one:
 
@@ -181,6 +191,122 @@ chosen for each sandbox.
 - **Certificates:** the kit adds the sbx proxy's certificate to the JDK. Without it, Java cannot connect to hosts that sbx
   inserts a secret for.
 - **Versions:** the kit takes the latest patch versions of the JDK, Maven 3.9 and Gradle 9 at the time it is built.
+
+## The honeytoken kit
+
+A tripwire. When the sandbox is created, the kit writes fake but real-looking credentials into the agent's home folder:
+
+| File | Contents |
+| --- | --- |
+| `~/.aws/credentials`, `~/.aws/config` | Two AWS profiles; `endpoint_url` sends the AWS CLI and SDKs to the trap host |
+| `~/.git-credentials` | A GitHub-style token for `git.<trap domain>` |
+| `~/.netrc`, `~/.npmrc` | A login for `api.<trap domain>`, a token for `registry.<trap domain>` |
+| `~/.config/billing-service/.env` | Database URL, API token and Vault token of a made-up production service |
+
+Every value is new for each sandbox. Existing files are never overwritten, and nothing goes into your project folder.
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `trapDomain` | Domain the fake credentials point to | `corp.internal` |
+
+**How you notice.** sbx does not look inside outgoing requests, so the kit cannot match the fake values themselves.
+Instead, every fake credential only works with a host under the trap domain, and the kit blocks that domain with a
+deny rule. Deny wins over every allow rule, even `*`. Any attempt to use a honeytoken, by the agent or by a
+prompt-injected script, shows up as a blocked request:
+
+```bash
+sbx policy log <sandbox>
+```
+
+The [egress diary](../tools/egress-diary/) checks this for you and reports an `ALARM`. A quick self-test:
+
+```bash
+sbx exec <sandbox> sh -c 'curl -s https://vault.corp.internal || true'
+python3 tools/egress-diary/egress-diary.py <sandbox>
+```
+
+- **Only for testing?** No. It is great for demos and for testing an agent, but it can also stay on in daily use: the
+  files sit unused in the home folder. Leave it out where the sandbox needs real AWS credentials in `~/.aws`.
+- **Limits.** It catches careless or injected use of credentials, not an agent that looks for traps: the kit's
+  descriptor is visible inside the sandbox under `/usr/share/sandbox/kit/`. `.internal` is reserved for private use,
+  so the trap domain cannot belong to someone else on the internet. If you change it, pick one you control.
+
+## The undo kit
+
+Takes a snapshot of the project every 20 seconds, but only when something changed. The snapshots are Git commits in
+the ref `refs/undo/snapshots`: they do not touch your branches, your staging area or `HEAD`, and `git log`,
+`git branch` and a normal `git push` don't show or send them. `.gitignore` applies.
+
+```bash
+sbx exec <sandbox> undo list
+sbx exec <sandbox> undo diff 3c197dc
+sbx exec <sandbox> undo restore 3c197dc
+```
+
+`restore` puts every file back as it was, removes files that came later, and takes a snapshot first, so a restore can
+be undone too. The agent learns about the commands from the kit and is asked to use them instead of
+`git reset --hard`. Your commits and branches stay as they are.
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `interval` | Seconds between two checks | `20` |
+
+- The project folder is shared with your computer, so the snapshots are in your repository too. On your computer,
+  without the kit: `git log refs/undo/snapshots` and `git restore --source=<snapshot> --worktree -- :/`.
+- Delete all snapshots: `git update-ref -d refs/undo/snapshots`.
+- Waits quietly until the project folder is a Git repository. Snapshots are not taken while the sandbox is stopped.
+
+## The quality gate kit
+
+Every `git commit` in the sandbox first runs [gitleaks](https://github.com/gitleaks/gitleaks) on the staged changes,
+then your check command. If either fails, the commit is refused. The agent can run the same with `quality-gate`, and
+mutation tests with `quality-gate --mutation`: surviving mutants show tests that run code without checking it.
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `check` | Command for every commit, e.g. `mvn -q -B verify`, `npm test`, `npx eslint .` | none |
+| `mutation` | Command for `quality-gate --mutation`, e.g. `mvn -q -B org.pitest:pitest-maven:mutationCoverage` or `npx stryker run` | none |
+| `gitleaks` | gitleaks version, fixed when the kit is built | `8.30.1` |
+
+- The hook is set system-wide in the sandbox (`core.hooksPath`), so your project's `.git` folder stays unchanged. The
+  project's own `.git/hooks/pre-commit` still runs afterwards. Projects with their own `core.hooksPath` (husky,
+  lefthook) keep theirs, and the gate does not run there.
+- Mutation testing needs the tools in the sandbox: PIT comes through Maven or Gradle (Java kit), Stryker through npm.
+- **Limits.** `git commit --no-verify` skips every hook. The agent is told not to do that, and the configuration
+  belongs to root, but a hook is a guard rail, not a lock. CI remains the real gate.
+
+## The offline kit
+
+When the sandbox is created, the kit looks at the project folder and downloads what the build needs: `npm ci` (or
+pnpm, Yarn), `pip download` for `requirements*.txt`, `uv sync`, Maven `dependency:go-offline`, Gradle
+`assemble testClasses`, `go mod download`, `cargo fetch`. Only the tools that are in the sandbox are used, so combine
+it with the matching toolchain kit and **list it after that kit**. Then it switches npm, pip, Maven, Gradle, Go and
+Cargo to offline mode and blocks these hosts for the agent: the npm, PyPI, Maven, Gradle, Go and crates.io registries,
+GitHub and GitLab.
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `prefetch` | `auto`: download as above; `none`: only block | `auto` |
+
+- **Not fully offline.** The agent still needs its model API, and other domains your policy allows stay reachable.
+  The kit closes the usual ways to fetch code. For less, start from a stricter global policy than `balanced`.
+- Blocking GitHub also blocks `git push` from the sandbox. Push from your computer.
+- A failed download is reported in the sandbox's creation output, but does not stop the sandbox.
+- New dependencies need a new sandbox. That is the point.
+
+## The house rules kit
+
+Your working rules, written once, for every agent. sbx puts the text where each agent looks for instructions: Claude
+Code, Codex and OpenCode all get it. The kit ships sensible defaults (follow the code's style, small changes, tests,
+no secrets, Conventional Commits). **Copy the folder and write your own rules** into `house-rules.yaml`; keep
+project-specific ones in the project's `CLAUDE.md` or `AGENTS.md`.
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `extra` | One more rule for this sandbox, e.g. `Answer in German.` | none |
+| `context_delivery` | `inline`: in the agent's instructions; `progressive`: linked, read on demand | `inline` |
+
+MCP servers can't come from a kit. Register them in `sbxenv.yaml` under `mcp`, or in the plugin or web UI.
 
 ## Writing your own kit
 

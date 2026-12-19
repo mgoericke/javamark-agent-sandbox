@@ -1,0 +1,22 @@
+# Claude Code with Java, a honeytoken tripwire, automatic undo snapshots, a quality gate and your house rules.
+# When the sandbox is removed with `sbx env rm`, the egress diary sums up which hosts it contacted.
+# Assumes this repository is cloned to ~/javamark-agent-sandbox. Copy this file into your project folder.
+schemaVersion: "1"
+name: my-guarded-app
+agent: claude
+workspace: .
+kits:
+  - git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/java
+  - git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/honeytoken
+  - git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/undo
+  - source: git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/quality-gate
+    args:
+      check: mvn -q -B verify
+      mutation: mvn -q -B org.pitest:pitest-maven:mutationCoverage
+  - source: git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/house-rules
+    args:
+      extra: Write code, comments and commit messages in English.
+lifecycle:
+  preRemove:
+    - name: Egress diary
+      command: python3 ~/javamark-agent-sandbox/tools/egress-diary/egress-diary.py "$SBX_SANDBOX_NAME" --suggest

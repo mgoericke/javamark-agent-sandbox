@@ -1,0 +1,90 @@
+#!/bin/sh
+# undo: snapshots of a Git working tree in a hidden ref, without touching branches, the index or HEAD.
+#
+#   undo snapshot [message]   take a snapshot if anything changed
+#   undo watch [seconds]      take snapshots in a loop (started by the kit)
+#   undo list [count]         show the latest snapshots
+#   undo diff <snapshot>      changes in the working tree since a snapshot
+#   undo restore <snapshot>   put the files back as they were in a snapshot
+#
+# Snapshots respect .gitignore. They live in refs/undo/snapshots, which `git log`, `git branch` and a normal
+# `git push` do not show or send. Delete them all with: git update-ref -d refs/undo/snapshots
+set -eu
+
+REF=refs/undo/snapshots
+dir=${WORKSPACE_DIR:-$PWD}
+
+g() { git -C "$dir" -c safe.directory="$dir" -c user.name=undo -c user.email=undo@sandbox.invalid "$@"; }
+
+in_repo() { g rev-parse --is-inside-work-tree >/dev/null 2>&1; }
+
+need_repo() {
+  in_repo || { echo "undo: $dir is not inside a Git repository" >&2; exit 1; }
+  # A separate index keeps the user's staging area untouched.
+  GIT_INDEX_FILE="$(g rev-parse --absolute-git-dir)/undo-index"
+  export GIT_INDEX_FILE
+  if [ ! -f "$GIT_INDEX_FILE" ]; then
+    g read-tree HEAD 2>/dev/null || g read-tree --empty
+  fi
+}
+
+snapshot() {
+  need_repo
+  g add -A :/
+  tree=$(g write-tree)
+  parent=$(g rev-parse -q --verify "$REF^{commit}" || true)
+  if [ -n "$parent" ] && [ "$tree" = "$(g rev-parse "$parent^{tree}")" ]; then
+    return 0
+  fi
+  base=${parent:-$(g rev-parse -q --verify 'HEAD^{commit}' || true)}
+  if [ -n "$base" ]; then
+    stat=$(g diff-tree --shortstat "$base" "$tree" | sed 's/^ *//')
+  else
+    stat="first snapshot"
+  fi
+  msg="${1:-auto}${stat:+: $stat}"
+  commit=$(echo "$msg" | g commit-tree "$tree" ${parent:+-p "$parent"})
+  g update-ref -m "undo: $msg" "$REF" "$commit"
+  echo "undo: $(g rev-parse --short "$commit") $msg"
+}
+
+case "${1:-}" in
+  snapshot)
+    shift
+    snapshot "${1:-manual}"
+    ;;
+  watch)
+    interval=${2:-20}
+    # Waits quietly until the workspace is a Git repository, e.g. after `git init` or a clone.
+    while :; do
+      if in_repo; then snapshot auto >/dev/null 2>&1 || true; fi
+      sleep "$interval"
+    done
+    ;;
+  list)
+    need_repo
+    g rev-parse -q --verify "$REF" >/dev/null || { echo "undo: no snapshots yet"; exit 0; }
+    g log -n "${2:-20}" --format='%h  %cd  %s' --date=format:'%Y-%m-%d %H:%M:%S' "$REF"
+    ;;
+  diff)
+    [ $# -ge 2 ] || { echo "usage: undo diff <snapshot>" >&2; exit 2; }
+    need_repo
+    snapshot "before diff" >/dev/null
+    g diff "$2" "$REF" --
+    ;;
+  restore)
+    [ $# -ge 2 ] || { echo "usage: undo restore <snapshot>" >&2; exit 2; }
+    need_repo
+    target=$(g rev-parse --verify "$2^{commit}")
+    snapshot "before restore to $(g rev-parse --short "$target")"
+    before=$(g rev-parse --short "$REF")
+    # The undo index holds the latest snapshot, so files that came after the target are removed as well.
+    g restore --source="$target" --worktree -- :/
+    g read-tree "$target"
+    echo "undo: restored $(g rev-parse --short "$target"). Undo this with: undo restore $before"
+    ;;
+  *)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] || [ -z "${1:-}" ]
+    ;;
+esac
