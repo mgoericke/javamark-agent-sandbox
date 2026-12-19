@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { UserError, type EnvFile, type KitInfo, type KitRef, type KitSettingKey } from "./backend/types.ts";
+import { UserError, type AgentType, type EnvFile, type KitInfo, type KitRef, type KitSettingKey } from "./backend/types.ts";
 
 /**
  * sbx kits: references, the settings that restrict them, and the environment
@@ -107,6 +107,17 @@ export function encodeSetting(key: KitSettingKey, value: unknown): string {
 // ------------------------------------------------------------------ environment file
 
 export const ENV_FILE = "sbxenv.yaml";
+/** What sbx calls the built-in agents. */
+export const SBX_AGENTS: Record<AgentType, string> = { "claude-code": "claude", codex: "codex", opencode: "opencode" };
+
+export function checkName(name: string): string {
+  name = (name ?? "").trim();
+  if (!/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(name) || name === "default") {
+    throw new UserError("Name: lowercase letters, digits and hyphens only (2 to 63 characters)");
+  }
+  return name;
+}
+
 const MAX_ENV_FILE = 48 * 1024;
 
 /** JSON strings are valid YAML, so quoting this way is safe for any input. */

@@ -101,5 +101,7 @@ class SbxKitsIT {
         assertEquals("claude", SbxKits.inspect(kit).name)
         SbxKits.createEnvFile(dir, SbxKits.envTemplate("kit-it", "claude", listOf(KitRef("docker.io/sbx/playwright:1.61.1"))))
         assertTrue(SbxKits.plan(dir).contains("playwright"))
+        val start = EnvStarts.check(dir)
+        assertEquals("kit-it" to listOf("docker.io/sbx/playwright:1.61.1"), start.name to start.kits)
     }
 }

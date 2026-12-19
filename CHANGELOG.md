@@ -12,10 +12,20 @@ versions follow [Semantic Versioning](https://semver.org/). The version number i
 - View and change the sbx settings that decide which kits are allowed: allowed sources, local kits, signatures,
   trusted signers and the registry mirror.
 - Create, edit and check a project's `sbxenv.yaml`, and create its sandbox in the terminal.
+- **One way to start, with or without `sbxenv.yaml`:** "New sandbox" finds the file, shows what it sets up and which
+  commands it runs on your computer. For an existing sandbox it shows which changes are not active yet, and offers to
+  connect anyway or to recreate the sandbox. Without a file, your choices can be saved as one.
+- The filtered IDE access `idea-safe` is now also loaded into sandboxes created from `sbxenv.yaml`.
+- Docs: which changes to `sbxenv.yaml` take effect when, and what is lost when a sandbox is recreated.
 
 ### Changed
 
 - Docs, issue and PR templates and the web UI are now in English.
+
+### Removed
+
+- IntelliJ plugin: "Clone repo". IntelliJ can do this itself: clone with *Get from VCS*, then create a sandbox for the
+  project. The web UI can still clone repositories.
 
 ### Kits
 

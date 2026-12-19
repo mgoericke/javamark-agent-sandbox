@@ -1,0 +1,12 @@
+{
+  "name": "web-app",
+  "agent": "claude",
+  "state": "running",
+  "kits": ["docker.io/sbx/claude@sha256:aab6b7e6", "docker.io/sbx/claude-sessions:latest", "docker.io/sbx/playwright:latest"],
+  "workspace": "/w/app",
+  "additional_workspaces": [{ "dir": "/w/app/sbxenv.yaml", "read_only": true }],
+  "host_mounts": [
+    { "container_target": "/w/app", "host_path": "/w/app", "read_only": false },
+    { "container_target": "/w/app/sbxenv.yaml", "host_path": "/w/app/sbxenv.yaml", "read_only": true }
+  ]
+}

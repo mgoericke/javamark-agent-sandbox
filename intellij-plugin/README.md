@@ -10,7 +10,7 @@ program, token or browser.
 
 | Tab | Content |
 |---|---|
-| **Sandboxes** | All sandboxes with agent icon and colored status; the ones for the open project come first. **+** creates a sandbox for this project (name, agent, filtered IDE access) and starts the agent in the IntelliJ terminal. Also: agent in terminal, shell in sandbox, start, stop, delete (the project folder stays), clone repo. Below the list is the log of all IDE calls from sandboxes. |
+| **Sandboxes** | All sandboxes with agent icon and colored status; the ones for the open project come first. **+** creates a sandbox for this project, from its `sbxenv.yaml` if there is one or from your choices (name, agent, filtered IDE access), and starts the agent in the IntelliJ terminal. If that sandbox already exists, it shows which changes to the file are not active yet and offers to recreate it. Also: agent in terminal, shell in sandbox, start, stop, delete (the project folder stays). Below the list is the log of all IDE calls from sandboxes. |
 | **Secrets** | Secrets, global or per sandbox. Either sbx services (`github`, `anthropic`, `openai`, …) or custom variables such as `NEXUS_TOKEN`, which the proxy sends only to the listed hosts. The sandbox only sees placeholders. |
 | **Network** | Allowed domains and the log of requests. You can allow a blocked host with one click. Entries are checked: a host needs a dot or a port, and URLs and paths are rejected. |
 | **Kits** | Which kits sbx accepts (allowed sources, local kits, signatures, registry mirror), checking a kit, and the project's `sbxenv.yaml`. Kits for a new sandbox are chosen in the **+** dialog. See [docs/kits.md](../docs/kits.md). |
@@ -18,9 +18,8 @@ program, token or browser.
 
 Also:
 - A **banner** when the open project has no sandbox yet, and a **status bar icon** with the state of the project's sandbox.
-- **Clone repo:** GitHub repos through your `gh` login, GitLab through `glab`, or an address entered by hand. The dialog shows
-  the target folder (default `~/agent-sandbox/workspaces/<repo>`). Cloning runs on your Mac with your Git credentials; then
-  the project opens and the plugin offers to create a sandbox.
+- **New repository?** Clone with IntelliJ (*File › New › Project from Version Control*), then open the folder and create a sandbox
+  for it. Your Git credentials stay on your Mac.
 - A **warning when creating a sandbox** if Codex or OpenCode lacks access (OpenAI key, ChatGPT login or Anthropic API key;
   in sbx, the Claude subscription reaches only the Claude Code agent; OpenCode's own Claude Agent provider would need
   Claude Code logged in inside the sandbox, see [docs/codex-opencode-in-sbx.md](../docs/codex-opencode-in-sbx.md)).

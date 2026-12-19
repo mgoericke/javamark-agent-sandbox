@@ -107,6 +107,56 @@ async function openPicker(path, target, box) {
   });
 }
 
+/** Runs the file in a terminal. Where that cannot be opened from here, the command is shown for copying. */
+async function openEnv(dir, recreate, box) {
+  const r = await api("env-file/open", { method: "POST", body: { dir, recreate } });
+  toast(r.demo ? "Demo: nothing was opened" : r.opened ? "Opened in Terminal. sbx asks there before it changes anything." : "Run this command in a terminal");
+  box.querySelector(".cmd")?.remove();
+  box.insertAdjacentHTML("beforeend", `<div class="cmd"><code>${esc(r.command)}</code><button type="button">Copy</button></div>`);
+  box.querySelector(".cmd button").addEventListener("click", () => attempt(() => navigator.clipboard.writeText(r.command), "Command copied"));
+}
+
+/** What the project's sbxenv.yaml sets up, how it differs from an existing sandbox, and the buttons to start it. */
+function showEnvStart(box, dir, env, reload) {
+  const edit = `<a class="button" href="#/env?dir=${encodeURIComponent(dir)}">Edit file</a>`;
+  if (!env.ok) {
+    box.innerHTML = `<div class="callout"><strong>sbx cannot use this file.</strong> <span class="mono">${esc(env.error)}</span><div class="callout-actions">${edit}</div></div>`;
+    return;
+  }
+  const row = (label, items) => items.length
+    ? `<tr><th scope="row">${label}</th><td>${items.map((i) => `<div class="mono">${esc(i)}</div>`).join("")}</td></tr>` : "";
+  const sb = env.sandbox;
+  const changed = sb?.differences.length > 0;
+  box.innerHTML = `
+    <table class="facts">
+      ${row("Name", [env.name])}${row("Agent", [env.agent])}${row("Kits", env.kits)}${row("Folders", env.folders)}${row("Ports", env.ports)}${row("Resources", env.options)}
+    </table>
+    ${env.hostCommands.length ? `<div class="callout"><strong>This file runs commands on your computer,</strong> outside the sandbox:
+      ${env.hostCommands.map((c) => `<div class="mono">${esc(c)}</div>`).join("")}
+      Only continue if you trust them. sbx asks again in the terminal, each time you start.</div>` : ""}
+    ${env.conflict ? `<div class="callout"><strong>The name "${esc(env.name)}" is taken.</strong> That sandbox belongs to <span class="mono">${esc(env.conflict)}</span>. Change <span class="mono">name</span> in the file.</div>` : ""}
+    ${sb ? `<div class="callout ${changed || sb.fileWritable ? "" : "info"}">
+      <strong>This sandbox already exists${changed ? ", but does not match the file." : "."}</strong>
+      ${changed ? `<div>Not active in it:</div><ul>${sb.differences.map((d) => `<li class="mono">${esc(d)}</li>`).join("")}</ul>
+        <div>These changes only take effect when the sandbox is created again.</div>` : ""}
+      ${sb.fileWritable ? `<div>It was created without the file, so the agent in it can change the file. Recreate the sandbox to protect it.</div>` : ""}
+    </div>` : ""}
+    <details><summary>Full plan from sbx</summary><pre class="plan">${esc(env.plan)}</pre></details>
+    <div class="inline">
+      ${env.conflict ? "" : sb ? `
+        <button type="button" class="primary" data-run>${changed ? "Connect without these changes" : "Connect in Terminal"}</button>
+        ${changed || sb.fileWritable ? `<button type="button" class="danger" data-recreate>Recreate sandbox…</button>` : ""}`
+        : `<button type="button" class="primary" data-run>Create sandbox in Terminal</button>`}
+      ${edit}<button type="button" data-reload>Check again</button>
+    </div>`;
+  box.querySelector("[data-run]")?.addEventListener("click", () => attempt(() => openEnv(dir, false, box)));
+  box.querySelector("[data-recreate]")?.addEventListener("click", () => {
+    if (!confirm(`Delete sandbox "${env.name}" and create it again from the file?\n\nKept: the project folder and other folders on your computer.\nLost: everything that exists only in the sandbox, such as installed programs, plus its own secrets and network rules. Claude's session history is only kept with the claude-sessions kit.\n\nsbx asks again in the terminal before it deletes anything.`)) return;
+    attempt(() => openEnv(dir, true, box));
+  });
+  box.querySelector("[data-reload]")?.addEventListener("click", reload);
+}
+
 // ---------- views ----------
 let pollTimer;
 /** Sandbox whose "How to work with it" panel is open. */
@@ -239,12 +289,6 @@ const views = {
       <p class="lede">The agent only sees the project folder you choose. Network access goes through the proxy and is limited to the allowed domains.</p>
       <div class="panel"><div class="panel-body">
         <form class="grid" id="create">
-          <label>Agent
-            <div class="agents">
-              ${Object.entries(AGENTS).map(([id, a], i) => `
-                <label class="agent-card"><input type="radio" name="agent" value="${id}" ${i === 0 ? "checked" : ""}><strong>${a.label}</strong><span>${a.blurb}</span></label>`).join("")}
-            </div>
-          </label>
           <div class="field">
             <span class="field-label">Project</span>
             <div class="segmented" role="radiogroup" aria-label="Project source">
@@ -274,6 +318,21 @@ const views = {
               <div class="target">Will be checked out to <span class="mono" id="clone-target">…</span></div>
             </div>
           </div>
+          <div class="field" id="setup" hidden>
+            <span class="field-label">Setup</span>
+            <div class="segmented" role="radiogroup" aria-label="Setup">
+              <label><input type="radio" name="setup" value="file" checked><span>From sbxenv.yaml</span></label>
+              <label><input type="radio" name="setup" value="manual"><span>Without the file</span></label>
+            </div>
+            <div id="env-start" class="field"></div>
+          </div>
+          <fieldset id="manual">
+          <label>Agent
+            <div class="agents">
+              ${Object.entries(AGENTS).map(([id, a], i) => `
+                <label class="agent-card"><input type="radio" name="agent" value="${id}" ${i === 0 ? "checked" : ""}><strong>${a.label}</strong><span>${a.blurb}</span></label>`).join("")}
+            </div>
+          </label>
           <label>Name <span class="hint">Lowercase letters, digits and hyphens.</span>
             <input type="text" name="name" placeholder="e.g. order-service" required pattern="[a-z0-9][a-z0-9\\-]{1,40}">
           </label>
@@ -290,8 +349,11 @@ const views = {
             <div><button type="button" id="check-kits">Check kits</button></div>
             <div id="kit-results"></div>
           </details>
-          <span class="check"><input type="checkbox" name="startNow" checked> Start right away</span>
-          <div><button class="primary" type="submit" id="submit">Create sandbox</button></div>
+          <label class="check" id="save-row"><input type="checkbox" name="saveFile"> Save as sbxenv.yaml in the project
+            <span class="hint">So that everyone on the project gets the same sandbox. It is then created in the terminal, where sbx asks first.</span></label>
+          <label class="check" id="start-row"><input type="checkbox" name="startNow" checked> Start right away</label>
+          </fieldset>
+          <div id="submit-row"><button class="primary" type="submit" id="submit">Create sandbox</button></div>
         </form>
       </div></div>`;
 
@@ -311,9 +373,45 @@ const views = {
     form.querySelectorAll("[name=source]").forEach((r) => r.addEventListener("change", () => {
       document.getElementById("src-folder").hidden = source() !== "folder";
       document.getElementById("src-repo").hidden = source() !== "repo";
-      document.getElementById("submit").textContent = source() === "repo" ? "Clone and create sandbox" : "Create sandbox";
       if (source() === "repo") loadRepos();
+      checkFolder();
     }));
+
+    // --- setup: the project's sbxenv.yaml or the fields below ---
+    let env = { exists: false };
+    let checks = 0;
+    let checkTimer;
+    const useFile = () => env.exists && form.setup.value === "file";
+    const showSetup = () => {
+      document.getElementById("setup").hidden = !env.exists;
+      document.getElementById("env-start").hidden = !useFile();
+      const manual = document.getElementById("manual");
+      manual.hidden = manual.disabled = useFile();
+      document.getElementById("submit-row").hidden = useFile();
+      const save = document.getElementById("save-row");
+      save.hidden = env.exists;
+      if (env.exists) form.saveFile.checked = false;
+      document.getElementById("start-row").hidden = form.saveFile.checked;
+      document.getElementById("submit").textContent =
+        (source() === "repo" ? "Clone and create sandbox" : "Create sandbox") + (form.saveFile.checked ? " in Terminal" : "");
+    };
+    /** Looks for a sbxenv.yaml in the chosen folder. Returns false if a later check has replaced this one. */
+    async function checkFolder() {
+      clearTimeout(checkTimer);
+      const mine = ++checks;
+      const dir = pathInput.value.trim();
+      // A folder that is still being typed does not exist yet; that is reported on submit.
+      const found = source() === "folder" && dir
+        ? await api("env-file/check", { method: "POST", body: { dir } }).catch(() => ({ exists: false }))
+        : { exists: false };
+      if (mine !== checks || !form.isConnected) return false;
+      env = found;
+      if (env.exists) showEnvStart(document.getElementById("env-start"), dir, env, checkFolder);
+      showSetup();
+      return true;
+    }
+    pathInput.addEventListener("input", () => { clearTimeout(checkTimer); checkTimer = setTimeout(checkFolder, 400); });
+    form.querySelectorAll("[name=setup], [name=saveFile]").forEach((r) => r.addEventListener("change", showSetup));
 
     let providers;
     let searchTimer;
@@ -366,6 +464,7 @@ const views = {
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
+      if (useFile()) return;
       const fd = new FormData(form);
       const btn = document.getElementById("submit");
       attempt(async () => {
@@ -380,20 +479,51 @@ const views = {
             if (clone.reused) toast(`${clone.path} already exists and will be reused`);
           } finally {
             btn.disabled = false;
-            btn.textContent = "Clone and create sandbox";
+            showSetup();
           }
         } else if (!projectPath) {
           throw new Error("Please choose a project folder");
         }
+        // The file may only now be known: the repository was just cloned, or the check has not finished.
+        const known = env.exists;
+        if (source() === "repo") {
+          form.source.value = "folder";
+          pathInput.value = projectPath;
+          document.getElementById("src-folder").hidden = false;
+          document.getElementById("src-repo").hidden = true;
+        }
         btn.disabled = true;
+        await checkFolder().finally(() => (btn.disabled = false));
+        if (env.exists && !known) {
+          toast("This project has a sbxenv.yaml. Choose how to set up the sandbox.");
+          return;
+        }
+        btn.disabled = true;
+        if (fd.get("saveFile")) {
+          await api("env-file/create", {
+            method: "POST",
+            body: { dir: projectPath, agent: fd.get("agent"), name: fd.get("name"), kits: lines(fd.get("kits")), agentKit: agentKit() },
+          }).finally(() => (btn.disabled = false));
+          await checkFolder();
+          await openEnv(projectPath, false, document.getElementById("env-start"));
+          return;
+        }
         const created = await api("sandboxes", {
           method: "POST",
           body: { agent: fd.get("agent"), projectPath, name: fd.get("name"), secrets: fd.getAll("secrets"), startNow: fd.get("startNow") === "on", kits: lines(fd.get("kits")), agentKit: agentKit() },
         }).finally(() => (btn.disabled = false));
         openGuide = created.id;
         location.hash = "#/sandboxes";
-      }, "Sandbox created");
+        toast("Sandbox created");
+      });
     });
+
+    const preset = new URLSearchParams(location.hash.split("?")[1] ?? "").get("dir");
+    if (preset) {
+      pathInput.value = preset;
+      suggestName(preset);
+      await checkFolder();
+    }
   },
 
   async secrets() {
@@ -601,7 +731,7 @@ const views = {
   },
 
   async env() {
-    const start = sessionStorage.getItem("envDir") ?? "";
+    const start = new URLSearchParams(location.hash.split("?")[1] ?? "").get("dir") ?? sessionStorage.getItem("envDir") ?? "";
     $view.innerHTML = `
       <h1>Environment file</h1>
       <p class="lede">A <span class="mono">sbxenv.yaml</span> in the project folder describes its sandbox: agent, kits, extra folders, ports. Commit it, and everyone on the project gets the same sandbox.</p>
@@ -634,8 +764,8 @@ const views = {
         </div></div>
         <div class="panel" id="apply" ${file.exists ? "" : "hidden"}><div class="panel-body field">
           <h2>Create or start the sandbox</h2>
-          <span class="hint">sbx shows the plan and asks before it applies it. Changes to the file only take effect when the sandbox is created again.</span>
-          <div class="cmd"><code>${esc(file.command)}</code><button type="button" id="copy">Copy</button><button type="button" class="primary" id="run">Open in Terminal</button></div>
+          <span class="hint">Shows first what the file sets up. If the sandbox already exists, it also shows which changes are not active in it yet.</span>
+          <div><button type="button" class="primary" id="run">Continue</button></div>
         </div></div>`;
       const content = document.getElementById("content");
       document.getElementById("save").addEventListener("click", () => attempt(async () => {
@@ -653,11 +783,9 @@ const views = {
         if (content.value !== (saved ?? file.template) && !confirm("Discard your changes?")) return;
         load();
       });
-      document.getElementById("copy").addEventListener("click", () => attempt(() => navigator.clipboard.writeText(file.command), "Copied"));
       document.getElementById("run").addEventListener("click", () => attempt(async () => {
         if (content.value !== saved) throw new Error("Save your changes first");
-        const r = await api("env-file/open", { method: "POST", body: { dir } });
-        toast(r.demo ? "Demo: nothing was opened" : "Opened in Terminal");
+        location.hash = `#/new?dir=${encodeURIComponent(dir)}`;
       }));
     }
     if (start) await load();
