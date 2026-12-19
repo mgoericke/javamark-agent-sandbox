@@ -1,10 +1,10 @@
 # Changelog
 
-Changes up to 0.7.x. From the next release on, release notes are generated from the commit messages and published on
-[GitHub Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases). The entries under
-"Unreleased" are not released yet and will be part of the next release. The version number is the IntelliJ plugin's.
+Changes up to 0.8.0. From then on, release notes are generated from the commit messages and published on
+[GitHub Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases). The version number is the IntelliJ
+plugin's.
 
-## [Unreleased]
+## [0.8.0] – 2026-12-19
 
 ### Added
 
@@ -69,5 +69,5 @@ First public version.
 - Research on sbx: installing without admin rights, secrets, network policy, IntelliJ MCP.
 - Codex and OpenCode tested in sbx.
 
-[Unreleased]: https://github.com/mgoericke/javamark-agent-sandbox/compare/plugin-v0.6.0...HEAD
+[0.8.0]: https://github.com/mgoericke/javamark-agent-sandbox/releases/tag/plugin-v0.8.0
 [0.6.0]: https://github.com/mgoericke/javamark-agent-sandbox/releases/tag/plugin-v0.6.0
