@@ -345,6 +345,26 @@ mutation tests with `quality-gate --mutation`: surviving mutants show tests that
 | `mutation` | Command for `quality-gate --mutation`, e.g. `mvn -q -B org.pitest:pitest-maven:mutationCoverage` or `npx stryker run` | none |
 | `gitleaks` | gitleaks version, fixed when the kit is built | `8.30.1` |
 
+What happens on `git commit`:
+
+1. gitleaks scans the staged changes. Found a secret: the commit is refused.
+2. Your `check` command runs in the repository root. It fails: the commit is refused.
+3. The project's own `.git/hooks/pre-commit` runs, if there is one.
+
+Values for `check` and `mutation` by language (the tools come from the matching toolchain kit or the project):
+
+| Language | `check` | `mutation` |
+| --- | --- | --- |
+| Java (Maven) | `mvn -q -B verify` | `mvn -q -B org.pitest:pitest-maven:mutationCoverage` |
+| Java (Gradle) | `./gradlew check` | `./gradlew pitest` (needs the PIT Gradle plugin in the project) |
+| JavaScript/TypeScript | `npm test` or `npx eslint . && npm test` | `npx stryker run` (needs Stryker in the project) |
+| Python | `ruff check . && pytest` | `mutmut run` |
+| Go | `go vet ./... && go test ./...` | none built in |
+| Rust | `cargo clippy -- -D warnings && cargo test` | `cargo mutants` |
+
+Keep `check` fast: it runs on every commit. Mutation tests take minutes, so the agent runs them on demand before it calls
+a change done.
+
 - The hook is set system-wide in the sandbox (`core.hooksPath`), so your project's `.git` folder stays unchanged. The
   project's own `.git/hooks/pre-commit` still runs afterwards. Projects with their own `core.hooksPath` (husky,
   lefthook) keep theirs, and the gate does not run there.
