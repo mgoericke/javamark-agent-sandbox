@@ -73,7 +73,7 @@ Want to look around first? Leave out `--backend sbx` and the web UI starts in de
 needed. Details: [web-ui/README.md](web-ui/README.md).
 
 <p align="center">
-  <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ plugin: Agent Sandbox tool window with a running and a stopped sandbox" width="80%">
+  <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ plugin: Agent Sandbox tool window with a running sandbox for the open project" width="80%">
 </p>
 
 **In the IntelliJ plugin:**
@@ -112,7 +112,7 @@ needed. Details: [web-ui/README.md](web-ui/README.md).
 </p>
 
 
-> The screenshots still show the German UI. They will be replaced with English ones.
+> Some web UI screenshots still show the German UI. They will be replaced with English ones.
 
 ## Why
 
