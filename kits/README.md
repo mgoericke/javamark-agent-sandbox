@@ -345,6 +345,26 @@ mutation tests with `quality-gate --mutation`: surviving mutants show tests that
 | `mutation` | Command for `quality-gate --mutation`, e.g. `mvn -q -B org.pitest:pitest-maven:mutationCoverage` or `npx stryker run` | none |
 | `gitleaks` | gitleaks version, fixed when the kit is built | `8.30.1` |
 
+What happens on `git commit`:
+
+1. gitleaks scans the staged changes. Found a secret: the commit is refused.
+2. Your `check` command runs in the repository root. It fails: the commit is refused.
+3. The project's own `.git/hooks/pre-commit` runs, if there is one.
+
+Values for `check` and `mutation` by language (the tools come from the matching toolchain kit or the project):
+
+| Language | `check` | `mutation` |
+| --- | --- | --- |
+| Java (Maven) | `mvn -q -B verify` | `mvn -q -B org.pitest:pitest-maven:mutationCoverage` |
+| Java (Gradle) | `./gradlew check` | `./gradlew pitest` (needs the PIT Gradle plugin in the project) |
+| JavaScript/TypeScript | `npm test` or `npx eslint . && npm test` | `npx stryker run` (needs Stryker in the project) |
+| Python | `ruff check . && pytest` | `mutmut run` |
+| Go | `go vet ./... && go test ./...` | none built in |
+| Rust | `cargo clippy -- -D warnings && cargo test` | `cargo mutants` |
+
+Keep `check` fast: it runs on every commit. Mutation tests take minutes, so the agent runs them on demand before it calls
+a change done.
+
 - The hook is set system-wide in the sandbox (`core.hooksPath`), so your project's `.git` folder stays unchanged. The
   project's own `.git/hooks/pre-commit` still runs afterwards. Projects with their own `core.hooksPath` (husky,
   lefthook) keep theirs, and the gate does not run there.
@@ -375,15 +395,36 @@ GitHub and GitLab.
 
 ## The house rules kit
 
-Your working rules, written once, for every agent. sbx puts the text where each agent looks for instructions: Claude
-Code, Codex and OpenCode all get it. The kit ships sensible defaults (follow the code's style, small changes, tests,
-no secrets, Conventional Commits). **Copy the folder and write your own rules** into `house-rules.yaml`; keep
-project-specific ones in the project's `CLAUDE.md` or `AGENTS.md`.
+Your working rules, written once, for every agent. The kit installs no programs; it only carries text. When the sandbox
+is created, sbx puts that text where the agent looks for its instructions: the global `CLAUDE.md` for Claude Code,
+`AGENTS.md` for Codex and OpenCode. Every agent in every sandbox then knows your rules, without copying them into each
+project.
+
+The kit ships sensible defaults (follow the code's style, small changes, tests, no secrets, Conventional Commits).
+**Copy the folder and write your own rules** into `house-rules.yaml`, then use your copy as the kit:
+
+```yaml
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: inline
+      content: |
+        # House rules
+        - Add or update tests for every behavior change.
+        - Commit messages follow Conventional Commits.
+```
+
+- **`agent-context@2`** is the [capability](#writing-your-own-kit) for "instruction text for the agent". The kit
+  doesn't say which file the text goes into: sbx knows that from the agent (`claude`, `codex`, `opencode`).
+- **`delivery`:** `inline` puts the text straight into the agent's instructions, so it always reads it. `progressive`
+  only adds a pointer, and the agent reads the text when it needs it. For rules, `inline` is the better choice.
+- **Projects:** project-specific rules stay in the project's own `CLAUDE.md` or `AGENTS.md`. Those apply on top and
+  win where they differ.
 
 | Argument | Values | Default |
 | --- | --- | --- |
-| `extra` | One more rule for this sandbox, e.g. `Answer in German.` | none |
-| `context_delivery` | `inline`: in the agent's instructions; `progressive`: linked, read on demand | `inline` |
+| `extra` | One more rule for this sandbox, without copying the kit, e.g. `Answer in German.` | none |
+| `context_delivery` | `inline` or `progressive`, see above | `inline` |
 
 MCP servers can't come from a kit. Register them in `sbxenv.yaml` under `mcp`, or in the plugin or web UI.
 
@@ -393,6 +434,20 @@ Each kit takes the latest patch version at the time it is built. sbx then keeps 
 automatically get a newer one.
 
 ## Writing your own kit
+
+A kit is a folder with a descriptor (`<name>.yaml`) and, if it adds files, a Dockerfile (`<name>.dockerfile`). Under
+`capabilities`, the descriptor lists what the kit needs from sbx or brings into the sandbox. Each entry has a type from
+Docker's [kit specification](https://github.com/docker/sandbox-kit-spec): `com.docker.sandbox/` is the namespace and
+`@1` or `@2` the version of that entry's format. The ones used in this folder:
+
+| Type | Means | Used by |
+| --- | --- | --- |
+| `network-policy@1` | Domains to allow or deny, separately while the sandbox is created (`install`) and for the agent (`runtime`). Deny wins. | Java, Node.js, Python, Go, Rust, honeytoken, offline |
+| `lifecycle@1` | Commands to run once when the sandbox is created (`install`) or at every start (`startup`) | most kits |
+| `agent-context@2` | Instruction text for the agent | undo, quality gate, house rules |
+
+The specification has more, such as credentials, ports and volumes; see its
+[capability reference](https://github.com/docker/sandbox-kit-spec/tree/main/docs/spec/capabilities/com.docker.sandbox).
 
 Copy `java/` as a starting point. The descriptor and the Dockerfile share their name with the folder. Check it with:
 
