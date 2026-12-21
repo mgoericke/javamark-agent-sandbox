@@ -16,6 +16,9 @@ version = providers.gradleProperty("pluginVersion").orElse(
     }.standardOutput.asText.map { it.trim().removePrefix("plugin-v").ifEmpty { "0.0.0-dev" } }
 ).get()
 
+// GitHub Actions passes secrets that are not set as empty strings.
+fun secret(name: String): Provider<String> = providers.environmentVariable(name).filter { it.isNotBlank() }
+
 repositories {
     mavenCentral()
     intellijPlatform { defaultRepositories() }
@@ -50,6 +53,22 @@ intellijPlatform {
             sinceBuild = "253"
             untilBuild = "263.*"
         }
+        changeNotes = "<p><a href=\"https://github.com/mgoericke/javamark-agent-sandbox/releases/tag/plugin-v$version\">" +
+            "Release notes for $version</a></p>"
+    }
+    // The checks JetBrains Marketplace runs on every upload: ./gradlew verifyPlugin -PlocalIdePath=
+    pluginVerification {
+        ides { recommended() }
+    }
+    // Used by the "marketplace" job in .github/workflows/release.yml. Without a key the upload is unsigned.
+    signing {
+        certificateChain = secret("CERTIFICATE_CHAIN")
+        privateKey = secret("PRIVATE_KEY")
+        password = secret("PRIVATE_KEY_PASSWORD")
+    }
+    publishing {
+        token = secret("PUBLISH_TOKEN")
+        channels = providers.gradleProperty("marketplaceChannel").orElse("default").map { listOf(it) }
     }
     buildSearchableOptions = false
 }

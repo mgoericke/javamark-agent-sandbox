@@ -38,7 +38,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: intellij-plugin
@@ -53,6 +53,14 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - run: ./gradlew test buildPlugin -PlocalIdePath= --console=plain
+      # The compatibility checks JetBrains Marketplace runs on every upload.
+      - run: ./gradlew verifyPlugin -PlocalIdePath= --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugin-verifier
+          path: intellij-plugin/build/reports/pluginVerifier
+          if-no-files-found: ignore
 
   web-ui:
     needs: changes

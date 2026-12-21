@@ -1,16 +1,22 @@
 <idea-plugin>
     <id>de.javamark.agent-sandbox</id>
     <name>Agent Sandbox</name>
-    <vendor>javamark</vendor>
+    <vendor email="mark@javamark.de" url="https://github.com/mgoericke/javamark-agent-sandbox">javamark</vendor>
     <description><![CDATA[
-    Run coding agents (Claude Code, Codex, OpenCode) in Docker sbx sandboxes, straight from IntelliJ.
+    <p>Run AI coding agents in isolated sandboxes, straight from your IDE. Works with Claude Code, Codex and OpenCode.</p>
+    <p>The isolation comes from <a href="https://docs.docker.com/ai/sandboxes/">Docker Sandboxes</a> (<code>sbx</code>),
+    which you install separately. This is a user interface for it.</p>
     <ul>
-      <li>Create a sandbox for the open project, start the agent in the IntelliJ terminal, stop or delete it.</li>
+      <li>Create a sandbox for the open project, start the agent in the IDE terminal, stop or delete it.</li>
       <li>Manage secrets (the sandbox only sees placeholders) and allowed domains, and see blocked requests.</li>
       <li>Filtered, token-protected MCP endpoint: sandboxes get safe IDE features (search, problems, refactorings)
           confined to their own project. Terminal, run configurations, debugger, build and database stay blocked.</li>
       <li>Completion, documentation and validation for <code>sbxenv.yaml</code> and kit descriptors in the YAML editor.</li>
     </ul>
+    <p>Requires the <code>sbx</code> command line tool. Tested on macOS.
+    <a href="https://github.com/mgoericke/javamark-agent-sandbox#quick-start">Quick start</a> ·
+    <a href="https://github.com/mgoericke/javamark-agent-sandbox/issues">Issues</a></p>
+    <p>Independent open source project, not affiliated with Docker, Anthropic, OpenAI or OpenCode.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
