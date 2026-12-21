@@ -31,7 +31,7 @@ jobs:
           filters: |
             plugin: ["intellij-plugin/**", ".github/workflows/ci.yml"]
             webui: ["web-ui/**", ".github/workflows/ci.yml"]
-            schemas: ["intellij-plugin/src/main/resources/schemas/**", "intellij-plugin/src/test/resources/sbxenv/**", "kits/**", ".github/scripts/check_schemas.py", ".github/workflows/ci.yml"]
+            schemas: ["intellij-plugin/src/main/resources/schemas/**", "intellij-plugin/src/test/resources/sbxenv/**", "kits/**", "sbxenv.yaml", ".github/scripts/check_schemas.py", ".github/workflows/ci.yml"]
             kits: ["kits/**", "tools/**", ".github/workflows/ci.yml"]
 
   plugin:
