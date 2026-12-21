@@ -7,7 +7,8 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "cd intellij-plugin && ./gradlew test buildPlugin -PlocalIdePath= -PpluginVersion=${nextRelease.version} --console=plain"
+        "prepareCmd": "cd intellij-plugin && ./gradlew test buildPlugin -PlocalIdePath= -PpluginVersion=${nextRelease.version} --console=plain",
+        "successCmd": "echo version=${nextRelease.version} >> \"$GITHUB_OUTPUT\""
       }
     ],
     [

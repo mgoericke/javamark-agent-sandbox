@@ -82,3 +82,18 @@ hand with "dry run". CI builds the plugin and the web UI only when something cha
 `main` is protected by the ruleset in [`.github/rulesets/protect-main.json`](../.github/rulesets/protect-main.json)
 (changes only via squash-merged PRs, the "CI result" check must pass, no force push or deletion). To set it up again:
 *Settings › Rules › Rulesets › New ruleset › Import a ruleset*.
+
+### JetBrains Marketplace
+
+JetBrains requires the first version to be uploaded by hand
+([docs](https://plugins.jetbrains.com/docs/intellij/publishing-plugin.html)). After that, the *Release* workflow
+uploads each new version, once these are set under *Settings › Secrets and variables › Actions*:
+
+| Name | Kind | Value |
+|---|---|---|
+| `JETBRAINS_MARKETPLACE_TOKEN` | secret | token from *My Tokens* in the Marketplace profile |
+| `MARKETPLACE_CHANNEL` | variable | `default` for the public channel; without this variable nothing is uploaded |
+| `PLUGIN_CERTIFICATE_CHAIN`, `PLUGIN_PRIVATE_KEY`, `PLUGIN_PRIVATE_KEY_PASSWORD` | secrets, optional | [plugin signing](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html) |
+
+JetBrains reviews every version before it goes public. CI runs the Plugin Verifier (`./gradlew verifyPlugin`),
+which JetBrains also runs on each upload. If an upload fails, use *Re-run failed jobs* on the *Release* run.
