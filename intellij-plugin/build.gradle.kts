@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
@@ -28,6 +29,8 @@ kotlin {
     jvmToolchain(21)
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
+        // No generated overrides of IDE interface defaults: the Plugin Verifier reports them as deprecated API calls.
+        jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
         // 2025.3 ships an older Kotlin stdlib than 2026.3: stay on its API.
         apiVersion.set(KotlinVersion.KOTLIN_2_2)
     }
@@ -53,8 +56,9 @@ intellijPlatform {
             sinceBuild = "253"
             untilBuild = "263.*"
         }
-        changeNotes = "<p><a href=\"https://github.com/mgoericke/javamark-agent-sandbox/releases/tag/plugin-v$version\">" +
-            "Release notes for $version</a></p>"
+        // project.version: a plain "version" is the pluginConfiguration property here.
+        changeNotes = "<p><a href=\"https://github.com/mgoericke/javamark-agent-sandbox/releases/tag/plugin-v${project.version}\">" +
+            "Release notes for ${project.version}</a></p>"
     }
     // The checks JetBrains Marketplace runs on every upload: ./gradlew verifyPlugin -PlocalIdePath=
     pluginVerification {
