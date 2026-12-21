@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the bundled JSON schemas against real files.
 
-- Every sbxenv.yaml in kits/examples and every file in the plugin's
+- The repository's own sbxenv.yaml, every sbxenv.yaml in kits/examples and every file in the plugin's
   test fixtures under sbxenv/valid must pass the sbxenv schema.
 - Every file under sbxenv/invalid must fail it (one known mistake each).
 - Every kit descriptor in kits/ must pass Docker's kit schema.
@@ -40,7 +40,8 @@ def main() -> int:
     env = validator(SCHEMAS / "sbxenv.schema.json")
     kit = validator(SCHEMAS / "sandbox-kit/kit.schema.json")
 
-    must_pass = [(env, p) for p in sorted((ROOT / "kits").rglob("sbxenv.yaml"))]
+    must_pass = [(env, ROOT / "sbxenv.yaml")]
+    must_pass += [(env, p) for p in sorted((ROOT / "kits").rglob("sbxenv.yaml"))]
     must_pass += [(env, p) for p in sorted((FIXTURES / "valid").glob("*.yaml"))]
     must_pass += [
         (kit, p)

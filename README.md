@@ -206,6 +206,10 @@ right away, and the other way round.
 | [`tools/`](tools/) | Host-side helpers, such as the [egress diary](tools/egress-diary/) |
 | [`docs/`](docs/) | Background and research, see [docs/README.md](docs/README.md) |
 
+This repository is developed in an sbx sandbox itself. [`sbxenv.yaml`](sbxenv.yaml) sets it up with the Java, Node.js
+and Python kits plus undo, quality gate and house rules, all straight from the checkout. Run `sbx env run` in the
+repository root, or use **New sandbox** in the plugin.
+
 ## Roadmap
 
 - **JetBrains Marketplace:** publish the plugin on the official [JetBrains Marketplace](https://plugins.jetbrains.com/),
