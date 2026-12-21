@@ -53,6 +53,8 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - run: ./gradlew test buildPlugin -PlocalIdePath= --console=plain
+      - name: Change notes link to the release
+        run: grep -E 'releases/tag/plugin-v[0-9]' build/tmp/patchPluginXml/plugin.xml
       # The compatibility checks JetBrains Marketplace runs on every upload.
       - run: ./gradlew verifyPlugin -PlocalIdePath= --console=plain
       - uses: actions/upload-artifact@v4
