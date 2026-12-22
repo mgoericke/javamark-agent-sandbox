@@ -3,7 +3,7 @@
 ### IntelliJ plugin & web UI for [Docker Sandboxes (`sbx`)](https://docs.docker.com/ai/sandboxes/)
 
 [![CI](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mgoericke/javamark-agent-sandbox?label=Plugin)](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
+[![JetBrains Marketplace](https://img.shields.io/jetbrains/plugin/v/37593?label=JetBrains%20Marketplace)](https://plugins.jetbrains.com/plugin/37593-agent-sandbox)
 ![IntelliJ](https://img.shields.io/badge/IntelliJ-2025.3%E2%80%932026.3-000?logo=intellijidea)
 ![macOS](https://img.shields.io/badge/macOS-tested-blue?logo=apple)
 ![Windows](https://img.shields.io/badge/Windows-untested-lightgrey?logo=windows)
@@ -57,8 +57,8 @@ sbx secret set anthropic                                          # optional: yo
 sbx settings set telemetry.disabled true && sbx daemon restart   # optional: no telemetry to Docker
 ```
 
-**3a. In IntelliJ:** download the plugin ZIP from the [latest release](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
-and install it via *Settings › Plugins › ⚙ › Install Plugin from Disk…*. Open the **Agent Sandbox** tool window and
+**3a. In IntelliJ:** install [**Agent Sandbox** from the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37593-agent-sandbox),
+or search for it in IntelliJ under *Settings › Plugins › Marketplace*. Open the **Agent Sandbox** tool window and
 click **New sandbox for this project**. For filtered IDE access, turn on *Settings › Tools › MCP Server* and click
 **Register IDE access in sbx** once. Details: [intellij-plugin/README.md](intellij-plugin/README.md).
 
@@ -212,8 +212,6 @@ repository root, or use **New sandbox** in the plugin.
 
 ## Roadmap
 
-- **JetBrains Marketplace:** publish the plugin on the official [JetBrains Marketplace](https://plugins.jetbrains.com/),
-  so you can install and update it from *Settings › Plugins*. Until then, use the ZIP from the releases.
 - **Windows and WSL:** test the plugin with sbx on Windows 11 and from WSL 2, and fix what comes up.
 
 ## More
@@ -221,7 +219,7 @@ repository root, or use **New sandbox** in the plugin.
 - [SECURITY.md](SECURITY.md): reporting vulnerabilities, security model, known limits
 - [CONTRIBUTING.md](CONTRIBUTING.md): development setup, rules for changes
 - [CHANGELOG.md](CHANGELOG.md): changes per version
-- Plugin ZIPs: [GitHub releases](https://github.com/mgoericke/javamark-agent-sandbox/releases)
+- Plugin: [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37593-agent-sandbox), ZIPs and release notes on [GitHub releases](https://github.com/mgoericke/javamark-agent-sandbox/releases)
 
 ## License
 

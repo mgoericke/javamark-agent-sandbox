@@ -40,10 +40,11 @@ IntelliJ as a project, exactly.
 
 ## Setup
 
-1. Get the plugin: the ready-made ZIP is on the
-   [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases) page (`agent-sandbox-intellij-<version>.zip`).
-   Or build it yourself: `./gradlew buildPlugin` → `build/distributions/`.
-2. In IntelliJ: *Settings › Plugins › ⚙ › Install Plugin from Disk…*, pick the ZIP, restart the IDE. This replaces an older version.
+1. In IntelliJ, open *Settings › Plugins › Marketplace*, search for **Agent Sandbox** and install it
+   ([Marketplace page](https://plugins.jetbrains.com/plugin/37593-agent-sandbox)).
+2. Or install a ZIP with *Settings › Plugins › ⚙ › Install Plugin from Disk…*: from the
+   [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases) page (`agent-sandbox-intellij-<version>.zip`),
+   or built with `./gradlew buildPlugin` (in `build/distributions/`). This replaces an older version.
 3. The IDE's built-in MCP server must be enabled under *Settings › Tools › MCP Server* (default port 64342).
 4. In the tool window, click **Register IDE access in sbx**. This stores the token as the sbx secret
    `mcp:idea-safe:token`, registers `idea-safe` and offers to remove the unfiltered `idea` entry.
@@ -85,9 +86,7 @@ hand with "dry run". CI builds the plugin and the web UI only when something cha
 
 ### JetBrains Marketplace
 
-JetBrains requires the first version to be uploaded by hand
-([docs](https://plugins.jetbrains.com/docs/intellij/publishing-plugin.html)). After that, the *Release* workflow
-uploads each new version, once these are set under *Settings › Secrets and variables › Actions*:
+The plugin is listed as [Agent Sandbox](https://plugins.jetbrains.com/plugin/37593-agent-sandbox). The *Release* workflow uploads each new version there, once these are set under *Settings › Secrets and variables › Actions*:
 
 | Name | Kind | Value |
 |---|---|---|
