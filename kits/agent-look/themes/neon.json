@@ -1,0 +1,23 @@
+{
+  "name": "Neon",
+  "base": "dark",
+  "overrides": {
+    "claude": "#ff4fd8",
+    "claudeShimmer": "#ff9dea",
+    "suggestion": "#22d3ee",
+    "permission": "#22d3ee",
+    "inactive": "#9a94b8",
+    "subtle": "#5b5478",
+    "success": "#3ef0a0",
+    "error": "#ff5c7a",
+    "warning": "#ffd166",
+    "promptBorder": "#a855f7",
+    "promptBorderShimmer": "#d8b4fe",
+    "planMode": "#22d3ee",
+    "userMessageBackground": "#2a1b45",
+    "diffAdded": "#123f33",
+    "diffRemoved": "#4f1830",
+    "briefLabelClaude": "#ff4fd8",
+    "briefLabelYou": "#22d3ee"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Ember",
+  "base": "dark",
+  "overrides": {
+    "claude": "#ff7a1a",
+    "claudeShimmer": "#ffb37a",
+    "suggestion": "#ffc94d",
+    "permission": "#ffc94d",
+    "inactive": "#a8988c",
+    "subtle": "#6b5a4e",
+    "success": "#9ccc65",
+    "error": "#ff5a4f",
+    "warning": "#ffc94d",
+    "promptBorder": "#c2410c",
+    "promptBorderShimmer": "#fb923c",
+    "planMode": "#ffc94d",
+    "userMessageBackground": "#3a2015",
+    "diffAdded": "#28401c",
+    "diffRemoved": "#54201a",
+    "briefLabelClaude": "#ff7a1a",
+    "briefLabelYou": "#ffc94d"
+  }
+}

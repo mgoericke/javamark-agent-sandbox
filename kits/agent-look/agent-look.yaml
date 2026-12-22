@@ -1,0 +1,36 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Agent look
+description: "Gives Claude Code your own look: a start banner with your agent's name, a status line, colors and spinner texts"
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: agent-look.dockerfile
+
+args:
+  name:
+    description: Name of your agent, e.g. "Mark's Agent". Shown in the start banner and the status line.
+    default: Sandbox Agent
+    buildArg: NAME
+  banner:
+    description: "Start banner: big letters, small letters or plain text"
+    default: big
+    enum: [big, small, text]
+    buildArg: BANNER
+  theme:
+    description: "Colors: neon, ember and matrix for dark terminals, paper for light ones, none keeps Claude Code's own"
+    default: neon
+    enum: [neon, ember, matrix, paper, none]
+    buildArg: THEME
+  verbs:
+    description: Your own spinner texts, separated by commas. Empty uses the kit's sandbox-themed ones.
+    default: ""
+    buildArg: VERBS
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Add the color theme to the agent's home folder
+          user: "0"
+          command: sh /opt/agent-look/setup.sh

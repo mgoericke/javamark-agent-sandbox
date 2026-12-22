@@ -35,10 +35,10 @@ kits:
       extra: >-
         Commit messages and pull request titles follow Conventional Commits with the scopes plugin, web-ui, kits
         or docs; the title becomes the squash commit on main and decides the release.
-  # Shown when Claude Code starts
-  - source: ./kits/start-message
+  # Start banner, status line, colors and spinner texts
+  - source: ./kits/agent-look
     args:
-      text: Mark's Agent
+      name: Mark's Agent
 env:
   # Keeps uv's environment in the sandbox, so it does not replace a .venv made on the host.
   UV_PROJECT_ENVIRONMENT: /home/agent/.venv
