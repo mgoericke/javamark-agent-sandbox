@@ -15,6 +15,7 @@ without Java, Node.js, Go or Rust, for example; with a kit, every new sandbox ha
 | [`quality-gate/`](quality-gate/) | gitleaks and your own checks as a pre-commit hook, mutation tests on demand |
 | [`offline/`](offline/) | Downloads dependencies when the sandbox is created, then blocks package registries for the agent |
 | [`house-rules/`](house-rules/) | Your working rules for Claude Code, Codex and OpenCode in one place |
+| [`start-message/`](start-message/) | Your own message on Claude Code's start screen, for example the name of your agent |
 
 You can combine them in one sandbox.
 
@@ -425,6 +426,36 @@ capabilities:
 | --- | --- | --- |
 | `extra` | One more rule for this sandbox, without copying the kit, e.g. `Answer in German.` | none |
 | `context_delivery` | `inline` or `progressive`, see above | `inline` |
+
+## The start message kit
+
+Shows a line of your choice below the Claude Code logo, every time it starts:
+
+```
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6
+ ▝▝   ▝▝   ~/workspace
+▎ Mark's Agent
+```
+
+```yaml
+kits:
+  - source: git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/start-message
+    args:
+      text: Mark's Agent
+```
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `text` | The message | `Welcome to your agent sandbox` |
+
+- **Claude Code only.** The kit uses its `companyAnnouncements` setting. Codex and OpenCode ignore it. The logo and the
+  name "Claude Code" stay.
+- The setting is in `/etc/claude-code/managed-settings.d/50-start-message.json`, because sbx writes
+  `~/.claude/settings.json` itself. Settings that an organization manages on claude.ai take the place of this file, and
+  the message does not show then.
+
+## MCP servers
 
 MCP servers can't come from a kit. Register them in `sbxenv.yaml` under `mcp`, or in the plugin or web UI.
 

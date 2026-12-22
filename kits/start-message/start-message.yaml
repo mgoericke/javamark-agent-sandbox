@@ -1,0 +1,14 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Start message
+description: Your own message on Claude Code's start screen, for example the name of your agent
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: start-message.dockerfile
+
+args:
+  text:
+    description: The message, e.g. "Mark's Agent"
+    default: Welcome to your agent sandbox
+    buildArg: TEXT
