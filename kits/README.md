@@ -432,7 +432,7 @@ capabilities:
 Makes Claude Code in the sandbox yours, and shows at a glance that you are in a sandbox and not on your computer:
 
 - **Start message:** the name of your agent or sandbox, below the Claude Code logo
-- **Status line:** `⛱` and the name, model, folder, Git branch (`●` = uncommitted changes), context usage and cost
+- **Status line:** `⛱` and the name, model, folder (unless it has the same name), Git branch (`●` = uncommitted changes), context usage and cost
 - **Colors:** a muted theme for dark and one for light terminals
 - **Spinner texts:** "Building sandcastles…" instead of "Pondering…", or your own
 

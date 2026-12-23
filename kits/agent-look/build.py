@@ -43,22 +43,14 @@ def draw(name: str) -> list[str]:
     return lines if max(map(len, lines)) <= BANNER_WIDTH else [name]
 
 
-def paint(lines: list[str], color: str) -> str:
-    red, green, blue = (int(color[i : i + 2], 16) for i in (1, 3, 5))
-    return "\n".join(f"\033[38;2;{red};{green};{blue}m{line}\033[0m" for line in lines)
-
-
 out = Path(sys.argv[1])
 name = " ".join(os.environ["NAME"].split()) or "Agent Sandbox"
 theme = os.environ["THEME"]
 verbs = [verb.strip() for verb in os.environ["VERBS"].split(",") if verb.strip()] or VERBS
 
-accent = "#d97757"
-if theme != "none":
-    accent = json.loads((THEMES / f"{theme}.json").read_text(encoding="utf-8"))["overrides"]["claude"]
-
 settings = {
-    "companyAnnouncements": [paint(draw(name) if os.environ["BANNER"] == "small" else [name], accent)],
+    # Plain text only: some terminals show color codes in this message literally. The theme colors the bar beside it.
+    "companyAnnouncements": ["\n".join(draw(name)) if os.environ["BANNER"] == "small" else name],
     "statusLine": {"type": "command", "command": "python3 -I /opt/agent-look/statusline.py", "refreshInterval": 30},
     "spinnerVerbs": {"mode": "replace", "verbs": verbs},
 }

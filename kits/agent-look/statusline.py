@@ -83,12 +83,15 @@ def main():
         parts.append(paint(clean(model), second))
 
     folder = (session.get("workspace") or {}).get("current_dir") or os.getcwd()
-    place = paint(clean(Path(folder).name or folder), quiet)
+    # Often the agent has the project's name. Once is enough.
+    label = clean(Path(folder).name or folder)
+    place = [] if label == clean(name) else [paint(label, quiet)]
     branch = git(folder, "branch", "--show-current") or git(folder, "rev-parse", "--short", "HEAD")
     if branch:
         changed = git(folder, "status", "--porcelain", "--untracked-files=no")
-        place += paint(f" ⎇ {clean(branch)}", good) + (paint(" ●", warn) if changed else "")
-    parts.append(place)
+        place.append(paint(f"⎇ {clean(branch)}", good) + (paint(" ●", warn) if changed else ""))
+    if place:
+        parts.append(" ".join(place))
 
     used = (session.get("context_window") or {}).get("used_percentage") or 0
     filled = min(BAR_WIDTH, round(used / 100 * BAR_WIDTH))
