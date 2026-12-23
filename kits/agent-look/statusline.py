@@ -1,4 +1,4 @@
-"""Claude Code status line: agent name, sandbox marker, model, folder, Git branch, context usage and cost.
+"""Claude Code status line: sandbox marker and name, model, folder, Git branch, context usage and cost.
 
 Claude Code passes the session as JSON on stdin and shows what this prints.
 """
@@ -18,23 +18,9 @@ def rgb(color):
     return tuple(int(color[i : i + 2], 16) for i in (1, 3, 5))
 
 
-def paint(text, color, background=False, bold=False):
+def paint(text, color, bold=False):
     r, g, b = color
-    return f"\033[{'1;' if bold else ''}{48 if background else 38};2;{r};{g};{b}m{text}\033[0m"
-
-
-def mix(start, end, share):
-    return tuple(round(a + (b - a) * share) for a, b in zip(start, end))
-
-
-def pill(text, start, end):
-    """Text on a background that fades from one color to the other, in black or white, whichever reads better."""
-    cells = []
-    for i, char in enumerate(text):
-        back = mix(start, end, i / max(len(text) - 1, 1))
-        front = "16" if back[0] * 0.299 + back[1] * 0.587 + back[2] * 0.114 > 140 else "231"
-        cells.append(f"\033[1;38;5;{front};48;2;{back[0]};{back[1]};{back[2]}m{char}")
-    return "".join(cells) + "\033[0m"
+    return f"\033[{'1;' if bold else ''}38;2;{r};{g};{b}m{text}\033[0m"
 
 
 def clean(text):
@@ -90,11 +76,11 @@ def main():
     bad = rgb(colors.get("error", "#ff6b80"))
 
     name = (HERE / "name").read_text(encoding="utf-8")
-    parts = [pill(f" {clean(name)} ", accent, second) + paint(" ⛱ sandbox", second)]
+    parts = [paint(f"⛱ {clean(name)}", accent, bold=True)]
 
     model = (session.get("model") or {}).get("display_name")
     if model:
-        parts.append(paint(clean(model), accent, bold=True))
+        parts.append(paint(clean(model), second))
 
     folder = (session.get("workspace") or {}).get("current_dir") or os.getcwd()
     place = paint(clean(Path(folder).name or folder), quiet)

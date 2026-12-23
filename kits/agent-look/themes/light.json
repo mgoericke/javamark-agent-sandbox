@@ -1,0 +1,23 @@
+{
+  "name": "Agent look light",
+  "base": "light",
+  "overrides": {
+    "claude": "#3f6478",
+    "claudeShimmer": "#6f8fa1",
+    "suggestion": "#5b6e50",
+    "permission": "#5b6e50",
+    "inactive": "#6f7378",
+    "subtle": "#b4b8bc",
+    "success": "#4a7046",
+    "error": "#a04a45",
+    "warning": "#82682a",
+    "promptBorder": "#a3adb5",
+    "promptBorderShimmer": "#7b8790",
+    "planMode": "#5b6e50",
+    "userMessageBackground": "#eceff1",
+    "diffAdded": "#dfeadd",
+    "diffRemoved": "#f3e0de",
+    "briefLabelClaude": "#3f6478",
+    "briefLabelYou": "#5b6e50"
+  }
+}
