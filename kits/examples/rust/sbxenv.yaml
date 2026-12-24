@@ -1,0 +1,12 @@
+# Claude Code with the latest stable Rust and more memory. Copy this file into your project folder.
+schemaVersion: "1"
+name: my-rust-app
+agent: claude
+workspace: .
+kits:
+  - git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/rust
+env:
+  # Keeps build output in the sandbox, separate from the target folder of builds on your Mac.
+  CARGO_TARGET_DIR: /home/agent/target
+sandboxOptions:
+  memory: 8g

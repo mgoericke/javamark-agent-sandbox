@@ -1,0 +1,12 @@
+# Claude Code with Python 3.13 and uv. Copy this file into your project folder.
+schemaVersion: "1"
+name: my-python-app
+agent: claude
+workspace: .
+kits:
+  - source: git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/python
+    args:
+      version: "3.13"
+env:
+  # Keeps uv's environment in the sandbox, so it does not replace a .venv made on your Mac.
+  UV_PROJECT_ENVIRONMENT: /home/agent/.venv

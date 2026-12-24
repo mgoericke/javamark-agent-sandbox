@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
@@ -16,6 +17,9 @@ version = providers.gradleProperty("pluginVersion").orElse(
     }.standardOutput.asText.map { it.trim().removePrefix("plugin-v").ifEmpty { "0.0.0-dev" } }
 ).get()
 
+// GitHub Actions passes secrets that are not set as empty strings.
+fun secret(name: String): Provider<String> = providers.environmentVariable(name).filter { it.isNotBlank() }
+
 repositories {
     mavenCentral()
     intellijPlatform { defaultRepositories() }
@@ -25,6 +29,8 @@ kotlin {
     jvmToolchain(21)
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
+        // No generated overrides of IDE interface defaults: the Plugin Verifier reports them as deprecated API calls.
+        jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
         // 2025.3 ships an older Kotlin stdlib than 2026.3: stay on its API.
         apiVersion.set(KotlinVersion.KOTLIN_2_2)
     }
@@ -35,6 +41,8 @@ dependencies {
         val localIde = providers.gradleProperty("localIdePath").orNull
         if (!localIde.isNullOrBlank() && file(localIde).exists()) local(localIde) else intellijIdea("2025.3")
         bundledPlugin("org.jetbrains.plugins.terminal")
+        // JSON schema support for the YAML editor (optional dependency, see json-schema.xml).
+        bundledPlugin("com.intellij.modules.json")
     }
     testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -48,6 +56,23 @@ intellijPlatform {
             sinceBuild = "253"
             untilBuild = "263.*"
         }
+        // project.version: a plain "version" is the pluginConfiguration property here.
+        changeNotes = "<p><a href=\"https://github.com/mgoericke/javamark-agent-sandbox/releases/tag/plugin-v${project.version}\">" +
+            "Release notes for ${project.version}</a></p>"
+    }
+    // The checks JetBrains Marketplace runs on every upload: ./gradlew verifyPlugin -PlocalIdePath=
+    pluginVerification {
+        ides { recommended() }
+    }
+    // Used by the "marketplace" job in .github/workflows/release.yml. Without a key the upload is unsigned.
+    signing {
+        certificateChain = secret("CERTIFICATE_CHAIN")
+        privateKey = secret("PRIVATE_KEY")
+        password = secret("PRIVATE_KEY_PASSWORD")
+    }
+    publishing {
+        token = secret("PUBLISH_TOKEN")
+        channels = providers.gradleProperty("marketplaceChannel").orElse("default").map { listOf(it) }
     }
     buildSearchableOptions = false
 }

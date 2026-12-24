@@ -15,10 +15,11 @@ Every day at 05:17 UTC (and on demand under **Actions → sbx watch → Run work
    exists already (open, merged or closed), the run stops here.
 2. **agent** downloads the Linux build of both versions and writes the `--help` text of every sbx command into a
    file ([`cli-help.sh`](../.github/sbx-watch/cli-help.sh)); only `--help` runs, no login and no sandbox.
+   The script fails if it finds suspiciously few commands, so a changed help layout does not pass as "no changes".
    It diffs the two, collects Docker's release notes in between and hands both to
    [Claude Code](https://github.com/anthropics/claude-code-action) with the instructions in
    [`prompt.md`](../.github/sbx-watch/prompt.md). Claude adapts the plugin and the web UI and runs
-   [`run-tests.sh`](../.github/sbx-watch/run-tests.sh) (the same builds and tests as CI) until they pass.
+   [`run-tests.sh`](../.github/sbx-watch/run-tests.sh) (the plugin and web UI builds and tests from CI) until they pass.
    This job only has a read-only token, so it cannot push anything.
 3. **pr** applies Claude's changes (never anything under `.github/`) on the branch `sbx-update/v<version>`,
    bumps `.github/sbx-version`, opens the PR, assigns it to the repository owner and starts CI on it.
@@ -55,6 +56,6 @@ Until Docker publishes a version newer than the one in `.github/sbx-version`, a 
   otherwise a new one is opened.
 - **Untrusted input:** the release notes and the help text come from Docker and are passed to Claude as data. Claude
   can only edit files and run the test script; the token in that job is read-only, and changes to `.github/` are
-  dropped. A human reviews every PR before it is merged.
+  dropped in the **pr** job, which runs no code from the agent. A human reviews every PR before it is merged.
 - **Costs:** one run per sbx release, typically a few minutes of Claude time. Days without a new release cost nothing
   but a few seconds of Actions time.

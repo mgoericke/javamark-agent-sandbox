@@ -10,13 +10,15 @@ program, token or browser.
 
 | Tab | Content |
 |---|---|
-| **Sandboxes** | All sandboxes with agent icon and colored status; the ones for the open project come first. **+** creates a sandbox for this project, from its `sbxenv.yaml` if there is one or from your choices (name, agent, filtered IDE access), and starts the agent in the IntelliJ terminal. If that sandbox already exists, it shows which changes to the file are not active yet and offers to recreate it. Also: agent in terminal, shell in sandbox, start, stop, delete (the project folder stays). Below the list is the log of all IDE calls from sandboxes. |
+| **Sandboxes** | All sandboxes with agent icon and colored status; the ones for the open project come first. **+** creates a sandbox for this project, from its `sbxenv.yaml` if there is one or from your choices (name, agent, filtered IDE access), and starts the agent in the IntelliJ terminal. If that sandbox already exists, it shows which changes to the file are not active yet and offers to recreate it. Also: **Open agent** (starts the sandbox if needed and attaches to the agent in the IntelliJ terminal), **Start in background** (starts the sandbox without the agent or a terminal), shell in sandbox, stop, delete (the project folder stays). Below the list is the log of all IDE calls from sandboxes. |
 | **Secrets** | Secrets, global or per sandbox. Either sbx services (`github`, `anthropic`, `openai`, …) or custom variables such as `NEXUS_TOKEN`, which the proxy sends only to the listed hosts. The sandbox only sees placeholders. |
 | **Network** | Allowed domains and the log of requests. You can allow a blocked host with one click. Entries are checked: a host needs a dot or a port, and URLs and paths are rejected. |
 | **Kits** | Which kits sbx accepts (allowed sources, local kits, signatures, registry mirror), checking a kit, and the project's `sbxenv.yaml`. Kits for a new sandbox are chosen in the **+** dialog. See [docs/kits.md](../docs/kits.md). |
 | **Guide** | How to work with a sandbox, and what the agent may do. |
 
 Also:
+- **Completion and validation for `sbxenv.yaml`** and kit descriptors in the YAML editor (keys, values, hover docs,
+  errors while you type), through bundled JSON schemas. See [schemas](src/main/resources/schemas/README.md).
 - A **banner** when the open project has no sandbox yet, and a **status bar icon** with the state of the project's sandbox.
 - **New repository?** Clone with IntelliJ (*File › New › Project from Version Control*), then open the folder and create a sandbox
   for it. Your Git credentials stay on your Mac.
@@ -38,10 +40,11 @@ IntelliJ as a project, exactly.
 
 ## Setup
 
-1. Get the plugin: the ready-made ZIP is on the
-   [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases) page (`agent-sandbox-intellij-<version>.zip`).
-   Or build it yourself: `./gradlew buildPlugin` → `build/distributions/`.
-2. In IntelliJ: *Settings › Plugins › ⚙ › Install Plugin from Disk…*, pick the ZIP, restart the IDE. This replaces an older version.
+1. In IntelliJ, open *Settings › Plugins › Marketplace*, search for **Agent Sandbox** and install it
+   ([Marketplace page](https://plugins.jetbrains.com/plugin/37593-agent-sandbox)).
+2. Or install a ZIP with *Settings › Plugins › ⚙ › Install Plugin from Disk…*: from the
+   [Releases](https://github.com/mgoericke/javamark-agent-sandbox/releases) page (`agent-sandbox-intellij-<version>.zip`),
+   or built with `./gradlew buildPlugin` (in `build/distributions/`). This replaces an older version.
 3. The IDE's built-in MCP server must be enabled under *Settings › Tools › MCP Server* (default port 64342).
 4. In the tool window, click **Register IDE access in sbx**. This stores the token as the sbx secret
    `mcp:idea-safe:token`, registers `idea-safe` and offers to remove the unfiltered `idea` entry.
@@ -80,3 +83,16 @@ hand with "dry run". CI builds the plugin and the web UI only when something cha
 `main` is protected by the ruleset in [`.github/rulesets/protect-main.json`](../.github/rulesets/protect-main.json)
 (changes only via squash-merged PRs, the "CI result" check must pass, no force push or deletion). To set it up again:
 *Settings › Rules › Rulesets › New ruleset › Import a ruleset*.
+
+### JetBrains Marketplace
+
+The plugin is listed as [Agent Sandbox](https://plugins.jetbrains.com/plugin/37593-agent-sandbox). The *Release* workflow uploads each new version there, once these are set under *Settings › Secrets and variables › Actions*:
+
+| Name | Kind | Value |
+|---|---|---|
+| `JETBRAINS_MARKETPLACE_TOKEN` | secret | token from *My Tokens* in the Marketplace profile |
+| `MARKETPLACE_CHANNEL` | variable | `default` for the public channel; without this variable nothing is uploaded |
+| `PLUGIN_CERTIFICATE_CHAIN`, `PLUGIN_PRIVATE_KEY`, `PLUGIN_PRIVATE_KEY_PASSWORD` | secrets, optional | [plugin signing](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html) |
+
+JetBrains reviews every version before it goes public. CI runs the Plugin Verifier (`./gradlew verifyPlugin`),
+which JetBrains also runs on each upload. If an upload fails, use *Re-run failed jobs* on the *Release* run.

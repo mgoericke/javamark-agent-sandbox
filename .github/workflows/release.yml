@@ -27,6 +27,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -45,9 +47,42 @@ jobs:
           cache-dependency-path: .github/release/package-lock.json
       - run: npm ci --prefix .github/release --ignore-scripts
       - name: semantic-release
+        id: release
         env:
           GITHUB_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
         run: .github/release/node_modules/.bin/semantic-release $DRY_RUN
-      # Later: JetBrains Marketplace. Add the publishPlugin task to the exec plugin's
-      # publishCmd in .releaserc.json, with the token as a repository secret.
+
+  # Uploads the new version to JetBrains Marketplace. Off until the repository variable
+  # MARKETPLACE_CHANNEL is set ("default" is the public channel). A separate job, so a failed
+  # upload can be repeated with "Re-run failed jobs" without making a new release.
+  marketplace:
+    needs: release
+    if: needs.release.outputs.version != '' && vars.MARKETPLACE_CHANNEL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: intellij-plugin
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: plugin-v${{ needs.release.outputs.version }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - run: ./gradlew publishPlugin -PlocalIdePath= -PpluginVersion="$VERSION" -PmarketplaceChannel="$CHANNEL" --console=plain
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          CHANNEL: ${{ vars.MARKETPLACE_CHANNEL }}
+          PUBLISH_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+          # Optional plugin signing
+          CERTIFICATE_CHAIN: ${{ secrets.PLUGIN_CERTIFICATE_CHAIN }}
+          PRIVATE_KEY: ${{ secrets.PLUGIN_PRIVATE_KEY }}
+          PRIVATE_KEY_PASSWORD: ${{ secrets.PLUGIN_PRIVATE_KEY_PASSWORD }}

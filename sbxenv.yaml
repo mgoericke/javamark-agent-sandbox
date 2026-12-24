@@ -1,0 +1,47 @@
+# The sandbox this repository itself is developed in. It uses the kits from this repository, straight from the
+# checkout, so every change to a kit is tried here first.
+#
+#   sbx env plan    # show what would happen
+#   sbx env run     # create the sandbox and start Claude Code
+#
+# In the IntelliJ plugin and the web UI, "New sandbox" finds this file by itself.
+#
+# Building the plugin downloads IntelliJ IDEA through the Gradle IntelliJ Platform plugin. If your sbx policy blocks
+# JetBrains, allow it once for all sandboxes:
+#   sbx policy allow network cache-redirector.jetbrains.com,download.jetbrains.com,download-cdn.jetbrains.com,www.jetbrains.com,plugins.jetbrains.com
+schemaVersion: "1"
+name: javamark-agent-sandbox
+agent: claude
+workspace: .
+kits:
+  # IntelliJ plugin: JDK 21 like CI; Gradle comes from the wrapper.
+  - source: ./kits/java
+    args:
+      jdk: "21"
+  # Web UI and semantic-release
+  - source: ./kits/node
+    args:
+      version: "24"
+  # Schema checks and the egress diary tests
+  - source: ./kits/python
+    args:
+      version: "3.13"
+  # Snapshots of the working tree, `undo restore` to roll back
+  - ./kits/undo
+  # gitleaks before every commit
+  - ./kits/quality-gate
+  - source: ./kits/house-rules
+    args:
+      extra: >-
+        Commit messages and pull request titles follow Conventional Commits with the scopes plugin, web-ui, kits
+        or docs; the title becomes the squash commit on main and decides the release.
+  # Start message, status line, colors and spinner texts
+  - source: ./kits/agent-look
+    args:
+      name: javamark-agent-sandbox
+env:
+  # Keeps uv's environment in the sandbox, so it does not replace a .venv made on the host.
+  UV_PROJECT_ENVIRONMENT: /home/agent/.venv
+sandboxOptions:
+  # Gradle plus the IntelliJ Platform needs more than the default.
+  memory: 8g

@@ -1,0 +1,32 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Go
+description: Go toolchain for any sandbox agent
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+dockerfile: go.dockerfile
+
+args:
+  version:
+    description: Go version, e.g. 1.26, or 1 for the latest release
+    default: "1"
+    # Part of a Docker image tag.
+    pattern: '^1(\.[0-9]+){0,2}$'
+    buildArg: GO
+  proxy:
+    description: URL of a Go module proxy to use instead of proxy.golang.org, e.g. https://nexus.example.com/repository/go/
+    default: ""
+    pattern: '^(https://[A-Za-z0-9._:/~-]+)?$'
+    # Empty means Go's default.
+    env: GOPROXY
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # Modules, and the Go version a project's go.mod asks for
+          - proxy.golang.org:443
+          - sum.golang.org:443
+          - storage.googleapis.com:443

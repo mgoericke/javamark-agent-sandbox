@@ -192,8 +192,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/result"
-          # Everything the agent changed, except .github/ and its input files.
-          git add -A -- . ':!.github' ':!.sbx-update'
+          # Everything the agent changed, except its input files. The pr job drops .github/:
+          # the agent can run code in this job, so a filter here would not be reliable.
+          git add -A -- . ':!.sbx-update'
           git diff --cached --binary > "$RUNNER_TEMP/result/changes.patch"
           git diff --cached --stat
           printf '%s\n' "$SUMMARY" > "$RUNNER_TEMP/result/summary.md"
@@ -230,7 +231,11 @@ jobs:
           branch="sbx-update/v$TO"
           git switch -c "$branch"
           if [[ -s "$RUNNER_TEMP/result/changes.patch" ]]; then
-            git apply --index "$RUNNER_TEMP/result/changes.patch"
+            git apply --index --exclude='.github/*' "$RUNNER_TEMP/result/changes.patch"
+          fi
+          # The agent must not change its own rules, whatever the patch contains.
+          if ! git diff --cached --quiet -- .github; then
+            echo "::error::The patch still changes files under .github/"; exit 1
           fi
           printf '%s\n' "$TO" > .github/sbx-version
           git add .github/sbx-version

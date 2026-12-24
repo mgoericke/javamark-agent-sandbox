@@ -1,0 +1,41 @@
+schemaVersion: "1"
+name: web-app
+agent: sbx-kit-codex
+entrypoint: [codex]
+cmd: []
+args:
+  model: {description: Model, default: gpt-6.1-sol, pattern: '^[a-z0-9.-]+$'}
+  repo: {required: true}
+  port: {default: "8080", enum: ["8080","9090"]}
+kits:
+  - sbx/github-ssh:1.1.0
+  - source: docker/sbx-kit-codex:0.166.0
+    args: {model: "${{ env.args.model }}"}
+  - ./kits/dev-tools
+  - git+https://github.com/org/repo.git#dir=kits/tool
+workspace: {path: ., clone: true}
+additionalWorkspaces:
+  - {path: ../shared, target: /mnt/shared, readOnly: true}
+mounts: {/home/agent/history: ./history}
+env: {NODE_ENV: test, GODEBUG: ""}
+sandboxOptions: {template: x, memory: 16g, cpus: 4, rootSize: 40g, dockerSize: 40g, clonedWorkspaceSize: 40g, pullPolicy: always, profile: p, skills: readonly, display: true, gpu: false, fuse: false, nested: true, usb: ["1234:5678"], writableEnvFiles: false}
+secrets:
+  github: {command: gh auth token, refresh: 55m, noVerify: true}
+  openai: {ref: op://Vault/item/field, backend: sdk, snapshot: true}
+bindings:
+  github: {apiKey: {domains: [api.github.com, github.com]}}
+  openai: {oauth: {domains: [auth.openai.com]}, apiKey: {domains: [api.openai.com]}}
+registries:
+  ghcr.io: {secret: {command: gh auth token}, username: {value: me}}
+mcp:
+  servers:
+    - {name: docs, url: https://example.com/mcp}
+    - {name: local, command: npx, args: [-y, srv]}
+ports:
+  - {sandbox: 3000}
+  - {sandbox: "${{ env.args.port }}", host: 0, protocol: udp6, hostIP: "::1"}
+lifecycle:
+  initialize:
+    - {name: Fetch, command: ./fetch.sh, workdir: ., timeout: 5m}
+  postCreate: []
+  preRemove: [{command: echo bye, timeout: 1m30s}]

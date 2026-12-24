@@ -65,6 +65,13 @@ additionalWorkspaces:
 
 All fields are in the [sbx docs](https://docs.docker.com/ai/sandboxes/configuration/environment-files/).
 
+**Editing in IntelliJ:** the plugin registers a JSON schema for `sbxenv.yaml`, `~/.sbxenv.yaml` and `*.sbxenv.yaml`, and
+Docker's kit schema for kit descriptors (YAML files starting with `# syntax=docker/sandbox-kit`). The YAML editor then
+completes keys and values, shows each field's documentation on hover, and marks unknown keys and wrong values while you
+type. sbx itself stays the judge: `sbx env plan` shows what it accepts. Other editors can use the same files from
+[`intellij-plugin/src/main/resources/schemas/`](../intellij-plugin/src/main/resources/schemas/), for example with a
+`# yaml-language-server: $schema=…` line.
+
 ### Starting a project with or without the file
 
 There is one way to start: **New sandbox** (the **+** button in the plugin, **New sandbox** in the web UI). It looks for a

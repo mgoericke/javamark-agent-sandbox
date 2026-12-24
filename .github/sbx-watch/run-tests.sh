@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the same builds and tests as CI, for the sbx update agent.
+# Runs the plugin and web UI builds and tests from CI, for the sbx update agent.
 # Prints only the end of the output, so the agent's context stays small.
 set -uo pipefail
 cd "$(dirname "$0")/../.."

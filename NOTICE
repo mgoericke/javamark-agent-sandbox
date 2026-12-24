@@ -2,3 +2,8 @@ javamark-agent-sandbox
 Copyright 2026 Mark Göricke
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The IntelliJ plugin bundles the JSON schemas of the Docker Sandbox Kit specification
+(intellij-plugin/src/main/resources/schemas/sandbox-kit/), copied unchanged from
+https://github.com/docker/sandbox-kit-spec, Copyright Docker, Inc., licensed under the
+Apache License, Version 2.0.

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Pre-commit hook of the quality gate kit. Runs the repository's own pre-commit hook afterwards, if it has one.
+set -eu
+quality-gate --staged
+own="$(git rev-parse --absolute-git-dir)/hooks/pre-commit"
+if [ -x "$own" ]; then
+  exec "$own" "$@"
+fi

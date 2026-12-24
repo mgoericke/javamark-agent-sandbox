@@ -1,0 +1,45 @@
+# syntax=docker/sandbox-kit:3
+# House rules for every agent: sbx puts this text where Claude Code, Codex and OpenCode each look for instructions.
+# Copy this folder and replace the rules below with your own. Keep project-specific rules in the project's
+# CLAUDE.md or AGENTS.md; this kit is for what applies to all your projects.
+schemaVersion: "3"
+kind: mixin
+displayName: House rules
+description: Your working rules for Claude Code, Codex and OpenCode in one place, loaded into every sandbox
+sourceUrl: https://github.com/mgoericke/javamark-agent-sandbox
+licenses: [Apache-2.0]
+
+args:
+  extra:
+    description: One more rule for this sandbox only, e.g. "Answer in German."
+    default: ""
+  context_delivery:
+    description: inline puts the rules straight into the agent's instructions; progressive only links them
+    default: inline
+    enum: [progressive, inline]
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: ${{ kit.args.context_delivery }}
+      content: |
+        # House rules
+
+        These rules apply to every project in this sandbox. The project's own instructions win where they differ.
+
+        ## Working
+        - Before you change code, read the surrounding code and follow its style, naming and structure.
+        - Keep changes small and focused on the task. Mention unrelated problems instead of fixing them on the side.
+        - Ask before adding a dependency, changing the build, CI or infrastructure, or deleting files you did not create.
+        - When something is unclear, say which reading you chose and why.
+
+        ## Quality
+        - Add or update tests for every behavior change. A change is done when the tests pass, not when it compiles.
+        - Run the project's build and tests before you say you are finished, and report the result honestly.
+        - Never commit secrets, tokens or personal data. Use placeholders in examples.
+
+        ## Git
+        - Commit messages follow Conventional Commits: `feat: …`, `fix: …`, `docs: …`, `refactor: …`, `test: …`, `chore: …`.
+        - Do not rewrite history, force-push or push to the default branch unless asked.
+
+        ${{ kit.args.extra }}

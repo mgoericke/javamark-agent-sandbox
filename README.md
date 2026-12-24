@@ -3,7 +3,7 @@
 ### IntelliJ plugin & web UI for [Docker Sandboxes (`sbx`)](https://docs.docker.com/ai/sandboxes/)
 
 [![CI](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mgoericke/javamark-agent-sandbox/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mgoericke/javamark-agent-sandbox?label=Plugin)](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
+[![JetBrains Marketplace](https://img.shields.io/jetbrains/plugin/v/37593?label=JetBrains%20Marketplace)](https://plugins.jetbrains.com/plugin/37593-agent-sandbox)
 ![IntelliJ](https://img.shields.io/badge/IntelliJ-2025.3%E2%80%932026.3-000?logo=intellijidea)
 ![macOS](https://img.shields.io/badge/macOS-tested-blue?logo=apple)
 ![Windows](https://img.shields.io/badge/Windows-untested-lightgrey?logo=windows)
@@ -57,8 +57,8 @@ sbx secret set anthropic                                          # optional: yo
 sbx settings set telemetry.disabled true && sbx daemon restart   # optional: no telemetry to Docker
 ```
 
-**3a. In IntelliJ:** download the plugin ZIP from the [latest release](https://github.com/mgoericke/javamark-agent-sandbox/releases/latest)
-and install it via *Settings › Plugins › ⚙ › Install Plugin from Disk…*. Open the **Agent Sandbox** tool window and
+**3a. In IntelliJ:** install [**Agent Sandbox** from the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37593-agent-sandbox),
+or search for it in IntelliJ under *Settings › Plugins › Marketplace*. Open the **Agent Sandbox** tool window and
 click **New sandbox for this project**. For filtered IDE access, turn on *Settings › Tools › MCP Server* and click
 **Register IDE access in sbx** once. Details: [intellij-plugin/README.md](intellij-plugin/README.md).
 
@@ -73,7 +73,7 @@ Want to look around first? Leave out `--backend sbx` and the web UI starts in de
 needed. Details: [web-ui/README.md](web-ui/README.md).
 
 <p align="center">
-  <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ plugin: Agent Sandbox tool window with a running and a stopped sandbox" width="80%">
+  <img src="docs/images/plugin-sandboxen.png" alt="IntelliJ plugin: Agent Sandbox tool window with a running sandbox for the open project" width="80%">
 </p>
 
 **In the IntelliJ plugin:**
@@ -112,7 +112,7 @@ needed. Details: [web-ui/README.md](web-ui/README.md).
 </p>
 
 
-> The screenshots still show the German UI. They will be replaced with English ones.
+> Some web UI screenshots still show the German UI. They will be replaced with English ones.
 
 ## Why
 
@@ -202,13 +202,16 @@ right away, and the other way round.
 | --- | --- |
 | [`intellij-plugin/`](intellij-plugin/) | Tool window, sandbox management, MCP filter `idea-safe` (Kotlin, Gradle) |
 | [`web-ui/`](web-ui/) | Local web UI for any editor (Node/TypeScript, no runtime dependencies) |
-| [`kits/`](kits/) | sbx kits to use in your sandboxes, with examples: Java (JDK, Maven, Gradle) |
+| [`kits/`](kits/) | sbx kits to use in your sandboxes, with examples: Java, Node.js, Python, Go and Rust, plus honeytoken, undo, quality gate, offline, house rules and agent look |
+| [`tools/`](tools/) | Host-side helpers, such as the [egress diary](tools/egress-diary/) |
 | [`docs/`](docs/) | Background and research, see [docs/README.md](docs/README.md) |
+
+This repository is developed in an sbx sandbox itself. [`sbxenv.yaml`](sbxenv.yaml) sets it up with the Java, Node.js
+and Python kits plus undo, quality gate, house rules and agent look, all straight from the checkout. Run `sbx env run` in the
+repository root, or use **New sandbox** in the plugin.
 
 ## Roadmap
 
-- **JetBrains Marketplace:** publish the plugin on the official [JetBrains Marketplace](https://plugins.jetbrains.com/),
-  so you can install and update it from *Settings › Plugins*. Until then, use the ZIP from the releases.
 - **Windows and WSL:** test the plugin with sbx on Windows 11 and from WSL 2, and fix what comes up.
 
 ## More
@@ -216,7 +219,7 @@ right away, and the other way round.
 - [SECURITY.md](SECURITY.md): reporting vulnerabilities, security model, known limits
 - [CONTRIBUTING.md](CONTRIBUTING.md): development setup, rules for changes
 - [CHANGELOG.md](CHANGELOG.md): changes per version
-- Plugin ZIPs: [GitHub releases](https://github.com/mgoericke/javamark-agent-sandbox/releases)
+- Plugin: [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37593-agent-sandbox), ZIPs and release notes on [GitHub releases](https://github.com/mgoericke/javamark-agent-sandbox/releases)
 
 ## License
 

@@ -1,0 +1,10 @@
+# Claude Code with Java. Maven downloads the project's dependencies when the sandbox is created; after that the agent
+# cannot reach Maven Central, GitHub or any other package source. Keep the offline kit last, so it runs after the
+# kits that install the tools. Copy this file into your project folder.
+schemaVersion: "1"
+name: my-offline-app
+agent: claude
+workspace: .
+kits:
+  - git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/java
+  - git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/offline
