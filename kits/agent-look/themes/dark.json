@@ -1,0 +1,23 @@
+{
+  "name": "Agent look dark",
+  "base": "dark",
+  "overrides": {
+    "claude": "#8fb0c4",
+    "claudeShimmer": "#b3cad8",
+    "suggestion": "#a9b8a0",
+    "permission": "#a9b8a0",
+    "inactive": "#8b9096",
+    "subtle": "#565b61",
+    "success": "#8fae8b",
+    "error": "#c98a86",
+    "warning": "#c9b27c",
+    "promptBorder": "#5f6a73",
+    "promptBorderShimmer": "#87939d",
+    "planMode": "#a9b8a0",
+    "userMessageBackground": "#2b3035",
+    "diffAdded": "#2c3a2e",
+    "diffRemoved": "#412e2e",
+    "briefLabelClaude": "#8fb0c4",
+    "briefLabelYou": "#a9b8a0"
+  }
+}

@@ -15,6 +15,7 @@ without Java, Node.js, Go or Rust, for example; with a kit, every new sandbox ha
 | [`quality-gate/`](quality-gate/) | gitleaks and your own checks as a pre-commit hook, mutation tests on demand |
 | [`offline/`](offline/) | Downloads dependencies when the sandbox is created, then blocks package registries for the agent |
 | [`house-rules/`](house-rules/) | Your working rules for Claude Code, Codex and OpenCode in one place |
+| [`agent-look/`](agent-look/) | Your own look for Claude Code: start message with your agent's name, status line, colors and spinner texts |
 
 You can combine them in one sandbox.
 
@@ -425,6 +426,40 @@ capabilities:
 | --- | --- | --- |
 | `extra` | One more rule for this sandbox, without copying the kit, e.g. `Answer in German.` | none |
 | `context_delivery` | `inline` or `progressive`, see above | `inline` |
+
+## The agent look kit
+
+Makes Claude Code in the sandbox yours, and shows at a glance that you are in a sandbox and not on your computer:
+
+- **Start message:** the name of your agent or sandbox, below the Claude Code logo
+- **Status line:** `⛱` and the name, model, folder (unless it has the same name), Git branch (`●` = uncommitted changes), context usage and cost
+- **Colors:** a muted theme for dark and one for light terminals
+- **Spinner texts:** "Building sandcastles…" instead of "Pondering…", or your own
+
+```yaml
+kits:
+  - source: git+https://github.com/mgoericke/javamark-agent-sandbox.git#ref=main&dir=kits/agent-look
+    args:
+      name: Mark's Agent
+      theme: dark
+```
+
+| Argument | Values | Default |
+| --- | --- | --- |
+| `name` | Name of your agent or sandbox | `Agent Sandbox` |
+| `banner` | `text` (one line) or `small` (three lines of thin letters) | `text` |
+| `theme` | `dark`, `light` (for a dark or light terminal), `none` (Claude Code's own colors) | `dark` |
+| `verbs` | Your own spinner texts, separated by commas | sandbox-themed ones |
+
+- **Claude Code only.** Codex and OpenCode ignore it. The logo and the name "Claude Code" stay.
+- **Banner:** names with letters that the banner font doesn't have, such as umlauts, appear as plain text, and so do very long ones.
+- **Changing it:** the settings are in `/etc/claude-code/managed-settings.d/50-agent-look.json`, because sbx writes
+  `~/.claude/settings.json` itself. They win over your own, so `/theme` has no lasting effect. Choose another theme with a
+  new sandbox, or use `none`. Settings that an organization manages on claude.ai take the place of this file.
+- **Status line in Docker's desktop app:** sbx uses the same setting to show the session there. The kit passes the data on.
+- **Your own theme:** copy the folder and change the colors in `themes/`.
+
+## MCP servers
 
 MCP servers can't come from a kit. Register them in `sbxenv.yaml` under `mcp`, or in the plugin or web UI.
 
