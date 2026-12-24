@@ -24,4 +24,9 @@ secrets/
 
 # Logs
 *.log
+
+# Input files of the sbx watch workflow
+.sbx-update/
+
+# Python
 __pycache__/
