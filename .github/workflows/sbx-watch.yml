@@ -1,0 +1,308 @@
+name: sbx watch
+
+# Watches Docker Sandboxes (sbx) for new releases. The tested version is in
+# .github/sbx-version. When docker/sbx-releases has a newer stable release:
+#
+#   1. check:  compare versions, skip if a PR for that version already exists
+#   2. agent:  download both sbx versions, diff the --help text of every command,
+#              collect the release notes, let Claude Code adapt plugin and web UI
+#              and run the tests. Read-only token: the agent cannot push.
+#   3. pr:     turn the agent's changes into a pull request on sbx-update/v<version>,
+#              bump .github/sbx-version, close older sbx update PRs, start CI.
+#
+# Setup (secret, repository setting): docs/sbx-watch.md
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # daily, 05:17 UTC
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Check this sbx version instead of the latest, e.g. 0.58.0"
+        type: string
+        default: ""
+      force:
+        description: "Run even if a PR for this version exists already"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sbx-watch
+  cancel-in-progress: false
+
+env:
+  SBX_REPO: docker/sbx-releases
+  SBX_ASSET: DockerSandboxes-linux-amd64.tar.gz
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      from: ${{ steps.versions.outputs.from }}
+      to: ${{ steps.versions.outputs.to }}
+      run: ${{ steps.versions.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          semver='^[0-9]+\.[0-9]+\.[0-9]+$'
+          from="$(tr -d '[:space:]' < .github/sbx-version)"
+          [[ "$from" =~ $semver ]] || { echo "::error::.github/sbx-version must hold a version like 0.57.0"; exit 1; }
+
+          if [[ -n "$INPUT_VERSION" ]]; then
+            to="${INPUT_VERSION#v}"
+          else
+            # Latest stable release (GitHub's "latest" skips drafts and pre-releases).
+            to="$(gh api "repos/$SBX_REPO/releases/latest" --jq .tag_name)"
+            to="${to#v}"
+          fi
+          [[ "$to" =~ $semver ]] || { echo "::error::Unexpected sbx version '$to'"; exit 1; }
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+          echo "to=$to" >> "$GITHUB_OUTPUT"
+
+          newest="$(printf '%s\n%s\n' "$from" "$to" | sort -V | tail -n1)"
+          if [[ "$from" == "$to" || "$newest" != "$to" ]]; then
+            echo "sbx $to is not newer than the tested $from. Nothing to do."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+
+          # One PR per version: skip if any PR (open, merged or closed) used the branch.
+          branch="sbx-update/v$to"
+          prs="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&head=$GITHUB_REPOSITORY_OWNER:$branch" --jq length)"
+          if [[ "$prs" != "0" && "$FORCE" != "true" ]]; then
+            echo "A PR for $branch exists already. Nothing to do (use 'force' to run anyway)."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "sbx $to is newer than the tested $from."
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+  agent:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read # no push: the pr job applies the result
+    env:
+      FROM: ${{ needs.check.outputs.from }}
+      TO: ${{ needs.check.outputs.to }}
+    outputs:
+      title: ${{ fromJSON(steps.claude.outputs.structured_output).title }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check secret
+        env:
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          if [[ "$HAS_KEY" != "true" ]]; then
+            echo "::error::Add the repository secret ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, see docs/sbx-watch.md"
+            exit 1
+          fi
+
+      - name: Diff the sbx command line
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .sbx-update
+          for v in "$FROM" "$TO"; do
+            dir="$RUNNER_TEMP/sbx-$v"
+            mkdir -p "$dir"
+            gh release download "v$v" -R "$SBX_REPO" -p "$SBX_ASSET" -D "$dir"
+            tar -xzf "$dir/$SBX_ASSET" -C "$dir"
+            bin="$(find "$dir" -type f -name sbx -perm -u+x | head -n1)"
+            [[ -n "$bin" ]] || { echo "::error::No sbx binary in $SBX_ASSET of v$v"; exit 1; }
+            HOME="$dir/home" .github/sbx-watch/cli-help.sh "$bin" ".sbx-update/cli-help-$v.txt"
+          done
+          diff -u ".sbx-update/cli-help-$FROM.txt" ".sbx-update/cli-help-$TO.txt" > .sbx-update/cli-help.diff || true
+          echo "Help diff: $(wc -l < .sbx-update/cli-help.diff) lines"
+
+      - name: Collect release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out=.sbx-update/release-notes.md
+          : > "$out"
+          gh api "repos/$SBX_REPO/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+          while read -r tag; do
+            v="${tag#v}"
+            [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            # FROM < v <= TO
+            [[ "$v" != "$FROM" && "$(printf '%s\n%s\n' "$FROM" "$v" | sort -V | tail -n1)" == "$v" ]] || continue
+            [[ "$(printf '%s\n%s\n' "$v" "$TO" | sort -V | tail -n1)" == "$TO" ]] || continue
+            { printf '\n# sbx %s\n\n' "$v"; gh release view "$tag" -R "$SBX_REPO" --json body --jq .body; } >> "$out"
+          done
+          [[ -s "$out" ]] || echo "No release notes found." > "$out"
+
+      - name: Build the prompt
+        id: prompt
+        run: |
+          {
+            echo "text<<PROMPT_EOF"
+            sed -e "s/{{FROM}}/$FROM/g" -e "s/{{TO}}/$TO/g" .github/sbx-watch/prompt.md
+            echo "PROMPT_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Adapt plugin and web UI
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: >-
+            --max-turns 80
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(.github/sbx-watch/run-tests.sh),Bash(git diff:*),Bash(git status:*)"
+            --json-schema '{"type":"object","properties":{"title":{"type":"string"},"summary":{"type":"string"},"follow_ups":{"type":"string"}},"required":["title","summary","follow_ups"]}'
+
+      - name: Save the changes
+        env:
+          SUMMARY: ${{ fromJSON(steps.claude.outputs.structured_output).summary }}
+          FOLLOW_UPS: ${{ fromJSON(steps.claude.outputs.structured_output).follow_ups }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/result"
+          # Everything the agent changed, except its input files. The pr job drops .github/:
+          # the agent can run code in this job, so a filter here would not be reliable.
+          git add -A -- . ':!.sbx-update'
+          git diff --cached --binary > "$RUNNER_TEMP/result/changes.patch"
+          git diff --cached --stat
+          printf '%s\n' "$SUMMARY" > "$RUNNER_TEMP/result/summary.md"
+          printf '%s\n' "$FOLLOW_UPS" > "$RUNNER_TEMP/result/follow-ups.md"
+          cp .sbx-update/cli-help.diff "$RUNNER_TEMP/result/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbx-update
+          path: ${{ runner.temp }}/result/
+          retention-days: 30
+
+  pr:
+    needs: [check, agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the branch
+      pull-requests: write # open the PR, close older ones
+      actions: write # start CI on the branch
+    env:
+      FROM: ${{ needs.check.outputs.from }}
+      TO: ${{ needs.check.outputs.to }}
+      TITLE: ${{ needs.agent.outputs.title }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: sbx-update
+          path: ${{ runner.temp }}/result
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          branch="sbx-update/v$TO"
+          git switch -c "$branch"
+          if [[ -s "$RUNNER_TEMP/result/changes.patch" ]]; then
+            git apply --index --exclude='.github/*' "$RUNNER_TEMP/result/changes.patch"
+          fi
+          # The agent must not change its own rules, whatever the patch contains.
+          if ! git diff --cached --quiet -- .github; then
+            echo "::error::The patch still changes files under .github/"; exit 1
+          fi
+          printf '%s\n' "$TO" > .github/sbx-version
+          git add .github/sbx-version
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore: update to sbx $TO" -m "Prepared by the sbx watch workflow."
+          git push --force origin "$branch"
+
+      - name: Open the pull request
+        run: |
+          set -euo pipefail
+          branch="sbx-update/v$TO"
+          # The agent picks the title; anything that does not fit the release rules falls back to chore.
+          if ! [[ "$TITLE" =~ ^(fix|feat|test|docs|refactor|chore)(\((plugin|web-ui|kits|docs)\))?:\ [a-z0-9].{3,70}$ ]]; then
+            TITLE="chore: confirm compatibility with sbx $TO"
+          fi
+          r="$RUNNER_TEMP/result"
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Docker released **sbx $TO**. Tested so far: **$FROM**. This PR was prepared by the [sbx watch workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo
+            echo "## What changes?"
+            echo
+            cat "$r/summary.md"
+            if [[ -s "$r/follow-ups.md" ]] && grep -q '[^[:space:]]' "$r/follow-ups.md"; then
+              echo
+              echo "## Worth a look"
+              echo
+              cat "$r/follow-ups.md"
+            fi
+            echo
+            echo "## Before merging"
+            echo
+            echo "- [ ] Install sbx $TO (\`brew upgrade --cask docker/tap/sbx\`) and try the plugin and the web UI with a real sandbox"
+            echo "- [ ] If it works, update \"Tested with sbx …\" in the docs where you tested"
+            echo "- [ ] The PR title decides the release: \`fix\` → patch, \`chore\` → no release"
+            echo
+            echo "<details><summary>sbx --help diff $FROM → $TO</summary>"
+            echo
+            echo '~~~diff'
+            head -c 40000 "$r/cli-help.diff"
+            echo
+            echo '~~~'
+            echo
+            echo "</details>"
+          } > "$body"
+
+          # With 'force', the PR may still be open: the push above updated it.
+          number="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$branch" --jq '.[0].number // empty')"
+          if [[ -n "$number" ]]; then
+            echo "Updated #$number"
+          else
+            number="$(jq -n --arg t "$TITLE" --arg h "$branch" --rawfile b "$body" '{title:$t, head:$h, base:"main", body:$b}' |
+              gh api "repos/$GITHUB_REPOSITORY/pulls" --input - --jq .number)"
+            echo "Opened #$number"
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" > /dev/null || true
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$number/requested_reviewers" -f "reviewers[]=$GITHUB_REPOSITORY_OWNER" > /dev/null || true
+          fi
+
+          # Older sbx update PRs are superseded by this one.
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.ref | startswith("sbx-update/v")) | "\(.number) \(.head.ref)"' |
+          while read -r n ref; do
+            [[ "$ref" == "$branch" ]] && continue
+            gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -f body="Superseded by #$number (sbx $TO)." > /dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$n" -f state=closed > /dev/null
+          done
+
+          # Pushes and PRs made with GITHUB_TOKEN do not trigger workflows, so start CI
+          # by hand. Its "CI result" check lands on the same commit the PR shows.
+          gh workflow run ci.yml --ref "$branch"
