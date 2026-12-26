@@ -133,4 +133,7 @@ decline, it stays.
 | Global secrets and network rules | Secrets and network rules for only this sandbox |
 | Claude's session history, if the sandbox uses the kit `docker.io/sbx/claude-sessions` | Agent session history otherwise |
 
+`claude-sessions` finds the history by the sandbox name, so keep the name. The history is stored on your computer, and all
+sandboxes with this kit can read and change each other's.
+
 With `workspace.clone`, the agent works on a copy inside the sandbox: push or copy that work first.
