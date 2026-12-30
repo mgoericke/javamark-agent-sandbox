@@ -880,7 +880,13 @@ async function boot() {
   if (!token()) return renderLogin();
   try {
     const info = await api("info");
-    document.getElementById("backend-info").innerHTML = `<strong>Backend: ${esc(info.label)}</strong>${esc(info.note ?? "")}`;
+    const sec = info.security;
+    // Quiet when nothing matches or sbx is not running; the note says why then.
+    const affected = sec?.status === "affected";
+    const security = affected || (sec?.status === "unknown" && info.available) ? `<p class="${affected ? "bad" : "warn"}">${affected ? `This sbx version has known vulnerabilities. Upgrade to ${esc(sec.upgradeTo)} or later.` : "Could not check this sbx version for known vulnerabilities."}</p>
+      ${affected ? `<details><summary>Show ${sec.advisories.length} CVE${sec.advisories.length === 1 ? "" : "s"} (list reviewed ${esc(sec.reviewed)})</summary>${sec.advisories.map((a) => `<p><a href="https://www.cve.org/CVERecord?id=${encodeURIComponent(a.id)}" target="_blank" rel="noopener noreferrer">${esc(a.id)}</a>: ${esc(a.title)}</p>`).join("")}</details>` : ""}
+      <a href="https://docs.docker.com/security/security-announcements/" target="_blank" rel="noopener noreferrer">Docker security announcements</a>` : "";
+    document.getElementById("backend-info").innerHTML = `<strong>Backend: ${esc(info.label)} ${esc(info.version ?? "")}</strong>${esc(info.note ?? "")}${security}`;
     route();
   } catch {}
 }
