@@ -101,3 +101,8 @@ tasks.register<JavaExec>("devMcpServer") {
 tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
     providers.gradleProperty("openProject").orNull?.let { args(it) }
 }
+
+// Both UIs use the same reviewed advisory data; no network access at runtime.
+tasks.processResources {
+    from("../web-ui/src/backend/sbx-advisories.json")
+}

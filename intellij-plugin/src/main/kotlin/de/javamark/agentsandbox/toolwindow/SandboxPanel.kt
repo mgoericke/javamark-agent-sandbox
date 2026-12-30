@@ -1,6 +1,7 @@
 package de.javamark.agentsandbox.toolwindow
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.BrowserUtil
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
@@ -37,6 +38,8 @@ import de.javamark.agentsandbox.mcp.SafeMcpServer
 import de.javamark.agentsandbox.sbx.EnvStart
 import de.javamark.agentsandbox.sbx.EnvStarts
 import de.javamark.agentsandbox.sbx.SbxCli
+import de.javamark.agentsandbox.sbx.SbxSecurity
+import de.javamark.agentsandbox.sbx.SbxSecurityStatus
 import de.javamark.agentsandbox.sbx.SbxSandbox
 import de.javamark.agentsandbox.sbx.SbxKits
 import de.javamark.agentsandbox.sbx.SbxPolicy
@@ -80,6 +83,10 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         createActionLabel(msg("banner.create")) { newSandbox() }
         isVisible = false
     }
+    private val securityBanner = EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
+        createActionLabel(msg("security.source")) { BrowserUtil.browse(SbxSecurity.ANNOUNCEMENTS) }
+        isVisible = false
+    }
     private val status = JLabel().apply { border = JBUI.Borders.empty(4, 8) }
     private val serverListener: () -> Unit = { ApplicationManager.getApplication().invokeLater { refreshAudit(); refreshStatus() } }
     private val timer = Timer(10_000) { refresh() }
@@ -113,7 +120,10 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
             secondComponent = auditPanel
         }
         setContent(JPanel(BorderLayout()).apply {
-            add(banner, BorderLayout.NORTH)
+            add(JPanel(BorderLayout()).apply {
+                add(banner, BorderLayout.NORTH)
+                add(securityBanner, BorderLayout.SOUTH)
+            }, BorderLayout.NORTH)
             add(splitter, BorderLayout.CENTER)
             add(status, BorderLayout.SOUTH)
         })
@@ -132,7 +142,11 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
     private fun refresh() {
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = runCatching { SbxCli.list() }
+            val security = SbxSecurity.assess(runCatching {
+                SbxCli.run(listOf("version"), timeoutSec = 5)
+            }.getOrDefault(""))
             ApplicationManager.getApplication().invokeLater {
+                refreshSecurity(security)
                 val keep = selected()?.name
                 result.onSuccess { rows ->
                     model.items = rows.sortedWith(compareByDescending<SbxSandbox> { isThisProject(it) }.thenBy { it.name })
@@ -145,6 +159,19 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                 refreshStatus()
             }
         }
+    }
+
+    private fun refreshSecurity(security: SbxSecurityStatus) {
+        securityBanner.text = when {
+            security.advisories.isNotEmpty() -> msg(
+                "security.affected", security.version ?: "?", security.advisories.joinToString("; ") {
+                    "${it.id} (upgrade to ${it.fixed}+)"
+                }, security.reviewed ?: "?",
+            )
+            !security.known -> msg("security.unknown", security.reviewed ?: "?")
+            else -> msg("security.noMatch", security.version ?: "?", security.reviewed ?: "?")
+        }
+        securityBanner.isVisible = true
     }
 
     private fun refreshAudit() { auditModel.items = SafeMcpServer.get().audit() }

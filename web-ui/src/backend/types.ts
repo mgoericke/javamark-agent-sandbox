@@ -1,3 +1,5 @@
+import type { SbxSecurityStatus } from "./sbx-security.ts";
+
 /**
  * The UI talks only to this interface. Concrete runtimes (sbx, agentbox, mock)
  * live behind it, so swapping the sandbox technology never touches the UI.
@@ -166,6 +168,7 @@ export interface BackendInfo {
   label: string;
   available: boolean;
   version?: string;
+  security?: SbxSecurityStatus;
   note?: string;
 }
 

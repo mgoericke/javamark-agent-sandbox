@@ -880,7 +880,11 @@ async function boot() {
   if (!token()) return renderLogin();
   try {
     const info = await api("info");
-    document.getElementById("backend-info").innerHTML = `<strong>Backend: ${esc(info.label)}</strong>${esc(info.note ?? "")}`;
+    const sec = info.security;
+    const security = sec ? `<p>sbx security (catalog reviewed ${esc(sec.reviewed)}): ${sec.status === "affected" ? "Known vulnerabilities" : sec.status === "unknown" ? "Version could not be assessed" : "No known match"}.</p>
+      ${sec.advisories.map((a) => `<p class="bad"><a href="https://www.cve.org/CVERecord?id=${encodeURIComponent(a.id)}" target="_blank" rel="noopener noreferrer">${esc(a.id)}</a>: ${esc(a.title)}. Upgrade to ${esc(a.fixed)} or later.</p>`).join("")}
+      <a href="https://docs.docker.com/security/security-announcements/" target="_blank" rel="noopener noreferrer">Docker security announcements</a>` : "";
+    document.getElementById("backend-info").innerHTML = `<strong>Backend: ${esc(info.label)} ${esc(info.version ?? "")}</strong>${esc(info.note ?? "")}${security}`;
     route();
   } catch {}
 }
