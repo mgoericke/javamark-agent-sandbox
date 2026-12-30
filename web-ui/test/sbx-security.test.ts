@@ -1,21 +1,47 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assessSbxSecurity, parseSbxVersion } from "../src/backend/sbx-security.ts";
+import catalog from "../src/backend/sbx-advisories.json" with { type: "json" };
 
 test("matches the inclusive lower and exclusive fixed bounds", () => {
-  for (const version of ["0.43.0", "0.54.99"]) {
-    assert.equal(assessSbxSecurity("sbx version v" + version, "linux").advisories[0]?.id, "CVE-2026-136998");
-  }
-  for (const version of ["0.42.0", "0.55.0", "0.100.0"]) {
+  const kitLeak = (version: string) =>
+    assessSbxSecurity("sbx version v" + version, "linux").advisories.some((a) => a.id === "CVE-2026-136998");
+  assert.deepEqual(["0.42.99", "0.43.0", "0.54.99", "0.55.0"].map(kitLeak), [false, true, true, false]);
+  for (const version of ["0.55.0", "0.100.0"]) {
     assert.equal(assessSbxSecurity(version, "linux").status, "no-known-match");
   }
 });
 
 test("handles simultaneous advisories and macOS scope", () => {
-  assert.deepEqual(assessSbxSecurity("v0.37.0", "darwin").advisories.map(a => a.id), ["CVE-2026-77179", "CVE-2026-79994"]);
-  assert.deepEqual(assessSbxSecurity("v0.37.0", "linux").advisories.map(a => a.id), ["CVE-2026-79994"]);
-  assert.equal(assessSbxSecurity("0.28.0", "darwin").status, "affected");
-  assert.equal(assessSbxSecurity("0.27.99", "darwin").status, "no-known-match");
+  const macOnly = (version: string, platform: string) =>
+    assessSbxSecurity(version, platform).advisories.some((a) => a.id === "CVE-2026-77179");
+  assert.equal(assessSbxSecurity("v0.37.0", "darwin").advisories.length, 12);
+  assert.deepEqual([macOnly("0.27.99", "darwin"), macOnly("0.28.0", "darwin"), macOnly("0.28.0", "linux")], [false, true, false]);
+});
+
+test("recommends a version that no other advisory affects", () => {
+  // The fixes for 0.42.0 end at 0.55.0, not at the first fixed version.
+  for (const version of ["0.1.0", "0.37.0", "0.42.0", "0.54.0"]) {
+    const { status, upgradeTo } = assessSbxSecurity(version, "darwin");
+    assert.deepEqual([version, status, upgradeTo], [version, "affected", "0.55.0"]);
+    assert.equal(assessSbxSecurity(upgradeTo!, "darwin").status, "no-known-match");
+  }
+  assert.equal(assessSbxSecurity("0.55.0", "darwin").upgradeTo, undefined);
+});
+
+test("reads the output of a CI-built sbx", () => {
+  const output = "sbx version v0.57.0 9d19048e5ee8fb0caeefbb564ec858260a6ce6dc (build 49776327632.1)\n";
+  assert.equal(parseSbxVersion(output), "0.57.0");
+  assert.equal(assessSbxSecurity(output, "darwin").status, "no-known-match");
+});
+
+test("every catalog entry has a usable range", () => {
+  assert.equal(new Set(catalog.advisories.map((a) => a.id)).size, catalog.advisories.length);
+  for (const a of catalog.advisories) {
+    assert.ok(parseSbxVersion(a.introduced) && parseSbxVersion(a.fixed), a.id);
+    // Affected at its first version, on a platform it names.
+    assert.ok(assessSbxSecurity(a.introduced, a.platforms[0] ?? "linux").advisories.some((m) => m.id === a.id), a.id);
+  }
 });
 
 test("unknown, malformed and prerelease versions are not assessed as clean", () => {

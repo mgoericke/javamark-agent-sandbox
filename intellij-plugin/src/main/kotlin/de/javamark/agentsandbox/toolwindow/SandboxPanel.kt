@@ -83,7 +83,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         createActionLabel(msg("banner.create")) { newSandbox() }
         isVisible = false
     }
-    private val securityBanner = EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
+    private val securityBanner = EditorNotificationPanel(EditorNotificationPanel.Status.Warning).apply {
         createActionLabel(msg("security.source")) { BrowserUtil.browse(SbxSecurity.ANNOUNCEMENTS) }
         isVisible = false
     }
@@ -146,7 +146,7 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
                 SbxCli.run(listOf("version"), timeoutSec = 5)
             }.getOrDefault(""))
             ApplicationManager.getApplication().invokeLater {
-                refreshSecurity(security)
+                refreshSecurity(security, sbxReachable = result.isSuccess)
                 val keep = selected()?.name
                 result.onSuccess { rows ->
                     model.items = rows.sortedWith(compareByDescending<SbxSandbox> { isThisProject(it) }.thenBy { it.name })
@@ -161,17 +161,17 @@ class SandboxPanel(private val project: Project) : SimpleToolWindowPanel(true, t
         }
     }
 
-    private fun refreshSecurity(security: SbxSecurityStatus) {
-        securityBanner.text = when {
-            security.advisories.isNotEmpty() -> msg(
-                "security.affected", security.version ?: "?", security.advisories.joinToString("; ") {
-                    "${it.id} (upgrade to ${it.fixed}+)"
-                }, security.reviewed ?: "?",
-            )
-            !security.known -> msg("security.unknown", security.reviewed ?: "?")
-            else -> msg("security.noMatch", security.version ?: "?", security.reviewed ?: "?")
+    /** Quiet when nothing matches or sbx is not reachable; the table says why then. */
+    private fun refreshSecurity(security: SbxSecurityStatus, sbxReachable: Boolean) {
+        val affected = security.advisories.isNotEmpty()
+        securityBanner.isVisible = affected || (!security.known && sbxReachable)
+        if (affected) {
+            securityBanner.text = msg("security.affected", security.version ?: "?", security.upgradeTo ?: "?", security.advisories.size.toString())
+            securityBanner.toolTipText = security.advisories.joinToString("<br>", "<html>", "</html>") { "${it.id}: ${it.title}" }
+        } else {
+            securityBanner.text = msg("security.unknown")
+            securityBanner.toolTipText = null
         }
-        securityBanner.isVisible = true
     }
 
     private fun refreshAudit() { auditModel.items = SafeMcpServer.get().audit() }

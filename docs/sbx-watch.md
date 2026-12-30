@@ -66,7 +66,8 @@ The plugin and web UI compare the installed stable CLI version (and host platfor
 with the reviewed data in `web-ui/src/backend/sbx-advisories.json`. Both ship the
 same catalog; no live feed is fetched and no sandbox action is blocked. A missing,
 unrecognized or prerelease version is not a clean result. A non-match only means
-that none of the catalog entries matches, not that the host or sandbox is secure.
+that none of the catalog entries matches, not that the host or sandbox is secure;
+the UIs then show nothing.
 
 When reviewing an sbx-watch PR, check [Docker security announcements](https://docs.docker.com/security/security-announcements/)
 and update the catalog as needed. Docker publishes structured CNA records via the
@@ -78,9 +79,13 @@ Use the published `containers.cna.affected` ranges for Docker Sandboxes, not
 Docker Desktop. The catalog currently supports stable, inclusive introduced and
 exclusive fixed boundaries; an empty platforms list means no restriction is
 specified. Check the original advisory for other applicability conditions; update
-the reviewed date and add regression tests when changing the catalog. Review the
-announcements even when there is no new release (the watch workflow otherwise
-skips it). Image and CA updates are outside this version-only check.
+the reviewed date and add regression tests when changing the catalog. If a record
+gives `lessThanOrEqual`, enter the next patch version as `fixed`.
+
+The announcements page names only some of the published CVEs. Also search the CVE
+List V5 for every record with the product `Docker Sandboxes`. Do this even when
+there is no new release (the watch workflow otherwise skips it). Image and CA
+updates are outside this version-only check.
 
 The dashboard vendors these backend files; copy the catalog and evaluator there
 when updating the advisory data.

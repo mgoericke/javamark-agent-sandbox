@@ -17,6 +17,8 @@ internal data class SbxSecurityStatus(
     val reviewed: String?,
     val advisories: List<SbxAdvisory>,
     val known: Boolean,
+    /** First version without a catalog match. Set only when the installed one is affected. */
+    val upgradeTo: String? = null,
 )
 
 internal object SbxSecurity {
@@ -62,12 +64,23 @@ internal object SbxSecurity {
         if (installed == null || data == null) return unknown
         val knownPlatform = platform in setOf("darwin", "linux", "win32")
         return runCatching {
-            val matches = data.advisories.filter { a ->
+            fun matching(v: List<Int>) = data.advisories.filter { a ->
                 (a.platforms.isEmpty() || !knownPlatform || platform in a.platforms) &&
-                    compare(installed, requireNotNull(parts(a.introduced))) >= 0 &&
-                    compare(installed, requireNotNull(parts(a.fixed))) < 0
+                    compare(v, requireNotNull(parts(a.introduced))) >= 0 &&
+                    compare(v, requireNotNull(parts(a.fixed))) < 0
             }
-            SbxSecurityStatus(version, data.reviewed, matches, knownPlatform || matches.isNotEmpty())
+            val matches = matching(installed)
+            // The fix for one advisory can lie in the range of the next, so go on until nothing matches.
+            var target = installed
+            var left = matches
+            while (left.isNotEmpty()) {
+                target = left.map { requireNotNull(parts(it.fixed)) }.maxWith(::compare)
+                left = matching(target)
+            }
+            SbxSecurityStatus(
+                version, data.reviewed, matches, knownPlatform || matches.isNotEmpty(),
+                target.joinToString(".").takeIf { matches.isNotEmpty() },
+            )
         }.getOrDefault(unknown)
     }
 }

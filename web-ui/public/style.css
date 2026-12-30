@@ -73,6 +73,10 @@ nav a.active { background: var(--accent-soft); color: var(--accent); font-weight
 .nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); padding: 14px 10px 4px; }
 .backend { margin-top: auto; font-size: 12px; color: var(--ink-3); padding: 10px; border-top: 1px solid var(--line); }
 .backend strong { color: var(--ink-2); display: block; }
+.backend p { margin: 6px 0; }
+.backend .bad { color: var(--bad); }
+.backend .warn { color: var(--warn); }
+.backend summary { cursor: pointer; }
 
 main { padding: 32px 40px 64px; max-width: 1080px; outline: none; }
 h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }

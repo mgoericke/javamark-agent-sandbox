@@ -125,7 +125,10 @@ export class SbxBackend implements SandboxBackend {
     if (this.securityCache && Date.now() - this.securityCache.at < 30_000) return this.securityCache.result;
     const result = this.run(["version"], { timeoutMs: 5000 }).then(
       (output) => ({ security: assessSbxSecurity(output) }),
-      (err: Error) => ({ security: assessSbxSecurity(""), note: err.message }),
+      (err: Error) => {
+        this.securityCache = undefined; // Ask again next time: sbx may be back.
+        return { security: assessSbxSecurity(""), note: err.message };
+      },
     );
     this.securityCache = { at: Date.now(), result };
     return result;
